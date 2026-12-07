@@ -575,6 +575,7 @@
   "kanban": {
     "search": {
       "placeholder": "Cerca per nome, telefono, email...",
+      "clearSearch": "Cancella ricerca",
       "assigneeFilter": "Responsabile",
       "clearFilters": "Cancella i filtri",
       "noResults": "Nessuna scheda corrisponde ai filtri",
@@ -627,6 +628,7 @@
       "purchaseWebhook": "Webhook di acquisto"
     },
     "stage": {
+      "actions": "Azioni della fase",
       "addStage": "Aggiungi Fase",
       "addStageDescription": "Clicca per creare una nuova fase in questa pipeline",
       "editStage": "Modifica Fase",
@@ -636,6 +638,7 @@
       "totalValue": "€ {{value}}"
     },
     "item": {
+      "actions": "Azioni della scheda",
       "unknownUser": "Utente Sconosciuto",
       "editItem": "Modifica Elemento",
       "scheduleAction": "Programmare Azione",

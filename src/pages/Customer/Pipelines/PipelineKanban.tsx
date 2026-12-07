@@ -11,7 +11,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Input,
 } from '@evoapi/design-system';
 import { Popover, PopoverContent, PopoverTrigger } from '@evoapi/design-system/popover';
 import {
@@ -68,6 +67,8 @@ import PipelinePurchaseWebhookModal from '@/components/pipelines/PipelinePurchas
 import PipelineLoadState from '@/components/pipelines/PipelineLoadState';
 import AddStageColumn from '@/components/pipelines/AddStageColumn';
 import PipelineSummary from '@/components/pipelines/PipelineSummary';
+import PipelineSearch from '@/components/pipelines/PipelineSearch';
+import PipelineStageHeader from '@/components/pipelines/PipelineStageHeader';
 import VirtualStageItems from '@/components/pipelines/VirtualStageItems';
 import { pipelineTokens } from '@/components/pipelines/pipelineTokens';
 import { ScheduleActionModal } from '@/components/scheduledActions';
@@ -935,24 +936,7 @@ export default function PipelineKanban() {
             {/* Search & consolidated Filtros bar */}
             <div className="border-t border-border/50 py-2.5">
               <div className="flex flex-wrap items-center gap-3">
-                {/* Search input */}
-                <div className="relative min-w-0 flex-1 sm:max-w-[300px] sm:flex-none sm:w-[300px]">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-                  <Input
-                    placeholder={t('kanban.search.placeholder')}
-                    value={searchInput}
-                    onChange={e => handleSearchChange(e.target.value)}
-                    className="pl-9 h-9 text-sm"
-                  />
-                  {searchInput && (
-                    <button
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                      onClick={() => handleSearchChange('')}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+                <PipelineSearch value={searchInput} onChange={handleSearchChange} />
 
                 {/* Consolidated Filtros popover */}
                 <Popover open={filtersPopoverOpen} onOpenChange={setFiltersPopoverOpen}>
@@ -960,7 +944,7 @@ export default function PipelineKanban() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className={`h-9 gap-2 whitespace-nowrap ${activeFilterCount > 0 ? 'border-primary/40 bg-primary/5 text-primary' : ''}`}
+                      className={`h-11 sm:h-9 gap-2 whitespace-nowrap ${activeFilterCount > 0 ? 'border-primary/40 bg-primary/5 text-primary' : ''}`}
                     >
                       <Filter className="w-4 h-4" />
                       {t('kanban.search.filters')}
@@ -986,11 +970,13 @@ export default function PipelineKanban() {
                       )}
                     </div>
 
-                    <div className="max-h-[380px] overflow-y-auto p-2 space-y-1.5">
+                    <div className="max-h-[min(380px,55vh)] overflow-y-auto p-2 space-y-1.5">
                       {/* Responsável */}
                       <div className="rounded-lg border border-border overflow-hidden">
                         <button
                           className="flex items-center justify-between w-full px-3 py-2.5 text-sm font-semibold text-foreground hover:bg-muted/40 transition-colors"
+                          type="button"
+                          aria-expanded={filterSection === 'assignee'}
                           onClick={() => setFilterSection(s => (s === 'assignee' ? null : 'assignee'))}
                         >
                           <span className="flex items-center gap-2">
@@ -1033,6 +1019,8 @@ export default function PipelineKanban() {
                       <div className="rounded-lg border border-border overflow-hidden">
                         <button
                           className="flex items-center justify-between w-full px-3 py-2.5 text-sm font-semibold text-foreground hover:bg-muted/40 transition-colors"
+                          type="button"
+                          aria-expanded={filterSection === 'status'}
                           onClick={() => setFilterSection(s => (s === 'status' ? null : 'status'))}
                         >
                           <span className="flex items-center gap-2">
@@ -1069,6 +1057,8 @@ export default function PipelineKanban() {
                       <div className="rounded-lg border border-border overflow-hidden">
                         <button
                           className="flex items-center justify-between w-full px-3 py-2.5 text-sm font-semibold text-foreground hover:bg-muted/40 transition-colors"
+                          type="button"
+                          aria-expanded={filterSection === 'period'}
                           onClick={() => setFilterSection(s => (s === 'period' ? null : 'period'))}
                         >
                           <span className="flex items-center gap-2">
@@ -1103,6 +1093,8 @@ export default function PipelineKanban() {
                       <div className="rounded-lg border border-border overflow-hidden">
                         <button
                           className="flex items-center justify-between w-full px-3 py-2.5 text-sm font-semibold text-foreground hover:bg-muted/40 transition-colors"
+                          type="button"
+                          aria-expanded={filterSection === 'priority'}
                           onClick={() => setFilterSection(s => (s === 'priority' ? null : 'priority'))}
                         >
                           <span className="flex items-center gap-2">
@@ -1203,65 +1195,20 @@ export default function PipelineKanban() {
                 return (
                 <div key={stage.id} className={pipelineTokens.column}>
                   <div className="bg-background rounded-xl border border-border h-full flex flex-col overflow-hidden">
-                    {/* Stage Header — clean: color only on the top border + dot */}
-                    <div
-                      className="flex-shrink-0 flex items-center justify-between gap-2 px-3.5 py-3 border-b border-border border-t-[3px]"
-                      style={{ borderTopColor: stage.color }}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-[9px] h-[9px] rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
-                        <h3 className="text-sm font-bold text-foreground truncate">{stage.name}</h3>
-                        <span className="text-[13px] text-muted-foreground shrink-0">
-                          {hasActiveFilters
-                            ? `${stageItems.length}/${stage.items?.length || stage.item_count || 0}`
-                            : (stage.items?.length || stage.item_count || 0)}
-                        </span>
-                        {stageSum > 0 && (
-                          <span className="text-[11.5px] font-bold px-2 py-0.5 rounded-md bg-primary/10 text-primary shrink-0">
-                            R$ {formatCurrency(stageSum)}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-0.5 shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 w-7 p-0 text-muted-foreground hover:text-primary"
-                          onClick={() => handleAddItem(stage)}
-                          aria-label={t('kanban.header.addItem')}
-                        >
-                          <Plus className="w-4 h-4" />
-                        </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground">
-                              <MoreVertical className="w-4 h-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => handleEditStage(stage)}>
-                              <Edit className="h-4 w-4 mr-2" />
-                              {t('kanban.stage.editStage')}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={async () => {
-                                await navigator.clipboard.writeText(String(stage.id));
-                                toast.success(t('kanban.idCopied'));
-                              }}
-                            >
-                              <Copy className="h-4 w-4 mr-2" />
-                              {t('kanban.copyId')}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteStage(stage)}>
-                              <Trash2 className="h-4 w-4 mr-2" />
-                              {t('kanban.stage.deleteStage')}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </div>
+                    <PipelineStageHeader
+                      stage={stage}
+                      visibleCount={stageItems.length}
+                      totalCount={stage.items?.length || stage.item_count || 0}
+                      filtered={hasActiveFilters}
+                      formattedTotal={stageSum > 0 ? formatCurrency(stageSum) : undefined}
+                      onAdd={handleAddItem}
+                      onEdit={handleEditStage}
+                      onDelete={handleDeleteStage}
+                      onCopyId={async target => {
+                        await navigator.clipboard.writeText(String(target.id));
+                        toast.success(t('kanban.idCopied'));
+                      }}
+                    />
 
                     {/* Items Drop Zone */}
                     <VirtualStageItems
@@ -1296,7 +1243,7 @@ export default function PipelineKanban() {
                             {moveTargets.length > 0 && (
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="sm" className="h-auto p-1 text-muted-foreground hover:bg-muted" aria-label={t('kanban.item.moveCard')}>
+                                  <Button variant="ghost" size="sm" className={pipelineTokens.cardAction} aria-label={t('kanban.item.moveCard')}>
                                     <ArrowLeftRight className="w-4 h-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
@@ -1315,7 +1262,7 @@ export default function PipelineKanban() {
                             )}
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="sm" className="h-auto p-1 text-muted-foreground hover:bg-muted">
+                                <Button variant="ghost" size="sm" className={pipelineTokens.cardAction} aria-label={t('kanban.item.actions')}>
                                   <MoreVertical className="w-4 h-4" />
                                 </Button>
                               </DropdownMenuTrigger>
@@ -1360,7 +1307,7 @@ export default function PipelineKanban() {
                           </div>
 
                           {/* Contact header */}
-                          <div className="flex items-start gap-3 mb-2.5 pr-14">
+                          <div className="flex items-start gap-3 mb-2.5 pr-24 md:pr-14">
                             <div
                               className="w-[34px] h-[34px] shrink-0 rounded-full flex items-center justify-center text-white text-[13px] font-bold shadow-sm"
                               style={{ backgroundColor: getContactColor(item.contact?.name) }}
