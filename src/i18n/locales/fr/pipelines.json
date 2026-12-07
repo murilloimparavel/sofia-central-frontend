@@ -578,6 +578,7 @@
   "kanban": {
     "search": {
       "placeholder": "Rechercher par nom, téléphone, email...",
+      "clearSearch": "Effacer la recherche",
       "assigneeFilter": "Responsable",
       "clearFilters": "Effacer les filtres",
       "noResults": "Aucune carte ne correspond aux filtres",
@@ -630,6 +631,7 @@
       "purchaseWebhook": "Webhook d'achat"
     },
     "stage": {
+      "actions": "Actions de l’étape",
       "addStage": "Ajouter une Étape",
       "addStageDescription": "Cliquez pour créer une nouvelle étape dans ce pipeline",
       "editStage": "Modifier l'Étape",
@@ -639,6 +641,7 @@
       "totalValue": "{{value}} €"
     },
     "item": {
+      "actions": "Actions de la carte",
       "unknownUser": "Utilisateur Inconnu",
       "editItem": "Éditer l'Élément",
       "scheduleAction": "Planifier l'Action",

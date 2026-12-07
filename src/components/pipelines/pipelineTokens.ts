@@ -5,4 +5,6 @@ export const pipelineTokens = {
   cardGap: 'pb-3',
   cardEstimate: 180,
   cardOverscan: 5,
+  cardAction: 'h-11 w-11 p-0 text-muted-foreground hover:bg-muted md:h-8 md:w-8',
+  iconButton: 'h-11 w-11 p-0 text-muted-foreground hover:text-primary sm:h-8 sm:w-8',
 } as const;

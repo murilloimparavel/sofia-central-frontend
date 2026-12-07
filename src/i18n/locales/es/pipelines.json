@@ -577,6 +577,7 @@
   "kanban": {
     "search": {
       "placeholder": "Buscar por nombre, teléfono, email...",
+      "clearSearch": "Limpiar búsqueda",
       "assigneeFilter": "Responsable",
       "clearFilters": "Limpiar filtros",
       "noResults": "No hay tarjetas que coincidan con los filtros",
@@ -629,6 +630,7 @@
       "purchaseWebhook": "Webhook de compra"
     },
     "stage": {
+      "actions": "Acciones de la etapa",
       "addStage": "Agregar Etapa",
       "addStageDescription": "Haga clic para crear una nueva etapa en este pipeline",
       "editStage": "Editar Etapa",
@@ -638,6 +640,7 @@
       "totalValue": "R$ {{value}}"
     },
     "item": {
+      "actions": "Acciones de la tarjeta",
       "unknownUser": "Usuario Desconocido",
       "editItem": "Editar Ítem",
       "scheduleAction": "Programar Acción",

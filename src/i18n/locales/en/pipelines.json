@@ -616,6 +616,7 @@
   "kanban": {
     "search": {
       "placeholder": "Search by name, phone, email...",
+      "clearSearch": "Clear search",
       "assigneeFilter": "Assignee",
       "clearFilters": "Clear filters",
       "noResults": "No cards match the filters",
@@ -669,6 +670,7 @@
       "purchaseWebhook": "Purchase webhook"
     },
     "stage": {
+      "actions": "Stage actions",
       "addStage": "Add Stage",
       "addStageDescription": "Click to create a new stage in this pipeline",
       "editStage": "Edit Stage",
@@ -678,6 +680,7 @@
       "totalValue": "{{value}}"
     },
     "item": {
+      "actions": "Card actions",
       "unknownUser": "Unknown User",
       "editItem": "Edit Item",
       "scheduleAction": "Schedule Action",
