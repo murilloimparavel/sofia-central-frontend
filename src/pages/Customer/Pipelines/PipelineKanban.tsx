@@ -65,6 +65,11 @@ import DeletePipelineModal from '@/components/pipelines/DeletePipelineModal';
 import ReorderStagesModal from '@/components/pipelines/ReorderStagesModal';
 import PipelineCaptureFormsModal from '@/components/pipelines/PipelineCaptureFormsModal';
 import PipelinePurchaseWebhookModal from '@/components/pipelines/PipelinePurchaseWebhookModal';
+import PipelineLoadState from '@/components/pipelines/PipelineLoadState';
+import AddStageColumn from '@/components/pipelines/AddStageColumn';
+import PipelineSummary from '@/components/pipelines/PipelineSummary';
+import VirtualStageItems from '@/components/pipelines/VirtualStageItems';
+import { pipelineTokens } from '@/components/pipelines/pipelineTokens';
 import { ScheduleActionModal } from '@/components/scheduledActions';
 
 // Status/priority badge styles use the design system's semantic Tailwind classes
@@ -152,6 +157,7 @@ export default function PipelineKanban() {
   }, [fetchAgents]);
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [pipeline, setPipeline] = useState<Pipeline | null>(null);
   const [stages, setStages] = useState<PipelineStage[]>([]);
   const [allPipelines, setAllPipelines] = useState<Pipeline[]>([]);
@@ -203,8 +209,10 @@ export default function PipelineKanban() {
 
       setPipeline(pipelineData);
       setStages(pipelineData.stages || []);
+      setLoadError(false);
     } catch (error) {
       console.error('Error loading pipeline data:', error);
+      setLoadError(true);
       toast.error(t('kanban.messages.loadDataError'));
     } finally {
       setLoading(false);
@@ -287,6 +295,7 @@ export default function PipelineKanban() {
   };
 
   const handleDragEnd = () => {
+    setDraggedItem(null);
     isDraggingRef.current = false;
     suppressClickUntilRef.current = Date.now() + 200;
   };
@@ -764,12 +773,8 @@ export default function PipelineKanban() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" />
-      </div>
-    );
+  if (loading || loadError || !pipeline) {
+    return <PipelineLoadState loading={loading} onRetry={loadPipelineData} />;
   }
 
   return (
@@ -858,26 +863,11 @@ export default function PipelineKanban() {
 
               {/* Quick Stats and Actions */}
               <div className="flex w-full flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm lg:w-auto">
-                <div className="text-center min-w-16">
-                  <div className="font-semibold text-foreground">
-                    {pipeline?.item_count || pipeline?.conversations_count || 0}
-                  </div>
-                  <div className="text-muted-foreground">{t('kanban.header.conversations')}</div>
-                </div>
-                <div className="text-center min-w-14">
-                  <div className="font-semibold text-foreground">{stages.length}</div>
-                  <div className="text-muted-foreground">{t('kanban.header.stages')}</div>
-                </div>
-                {/* Header total = SERVER pipeline value (whole pipeline, unfiltered).
-                    It can exceed the sum of visible column sums when filters are active
-                    — that's intended (header = true total; columns = current view).
-                    Always shown (R$ 0,00 when empty), matching the mockup. */}
-                <div className="text-center min-w-20">
-                  <div className="font-semibold text-primary whitespace-nowrap">
-                    R$ {formatCurrency(pipeline?.services_info?.total_value ?? 0)}
-                  </div>
-                  <div className="text-muted-foreground">{t('kanban.header.totalValue')}</div>
-                </div>
+                <PipelineSummary
+                  itemCount={pipeline.item_count ?? pipeline.conversations_count ?? 0}
+                  stageCount={stages.length}
+                  formattedTotal={formatCurrency(pipeline.services_info?.total_value ?? 0)}
+                />
 
                 {/* Pipeline Options Menu */}
                 <DropdownMenu>
@@ -944,9 +934,9 @@ export default function PipelineKanban() {
 
             {/* Search & consolidated Filtros bar */}
             <div className="border-t border-border/50 py-2.5">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 {/* Search input */}
-                <div className="relative w-[300px] shrink-0">
+                <div className="relative min-w-0 flex-1 sm:max-w-[300px] sm:flex-none sm:w-[300px]">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                   <Input
                     placeholder={t('kanban.search.placeholder')}
@@ -981,7 +971,7 @@ export default function PipelineKanban() {
                       )}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="start" className="w-[300px] p-0 overflow-hidden">
+                  <PopoverContent align="start" className="w-[min(300px,calc(100vw-2rem))] p-0 overflow-hidden">
                     <div className="flex items-center justify-between px-4 py-3 bg-muted/50 border-b border-border">
                       <span className="text-sm font-semibold text-foreground">
                         {t('kanban.search.filters')}
@@ -1211,7 +1201,7 @@ export default function PipelineKanban() {
                 const stageItems = filteredItemsByStage.get(stage.id) || [];
                 const stageSum = calculateStageTotal(stage.items);
                 return (
-                <div key={stage.id} className="flex-shrink-0" style={{ flex: '0 0 340px' }}>
+                <div key={stage.id} className={pipelineTokens.column}>
                   <div className="bg-background rounded-xl border border-border h-full flex flex-col overflow-hidden">
                     {/* Stage Header — clean: color only on the top border + dot */}
                     <div
@@ -1274,12 +1264,13 @@ export default function PipelineKanban() {
                     </div>
 
                     {/* Items Drop Zone */}
-                    <div
-                      className="flex-1 overflow-y-auto p-3 space-y-3"
+                    <VirtualStageItems
+                      items={stageItems}
+                      label={stage.name}
+                      draggedItemId={draggedItem?.id}
                       onDragOver={handleDragOver}
                       onDrop={e => handleDrop(e, stage.id)}
-                    >
-                      {stageItems.map(item => {
+                      renderItem={item => {
                         const pBucket = priorityBucket(item.conversation?.priority);
                         const firstLabel = item.conversation?.labels?.[0]?.title;
                         const moveTargets = stages.filter(s => s.id !== item.stage_id);
@@ -1299,7 +1290,7 @@ export default function PipelineKanban() {
                         >
                           {/* Card menus: move + ⋮ */}
                           <div
-                            className="absolute top-2 right-2 flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
+                            className="absolute top-2 right-2 flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity"
                             onClick={e => e.stopPropagation()}
                           >
                             {moveTargets.length > 0 && (
@@ -1472,7 +1463,8 @@ export default function PipelineKanban() {
                           </div>
                         </div>
                         );
-                      })}
+                      }}
+                    >
 
                       {/* Empty note */}
                       {stageItems.length === 0 && (
@@ -1490,25 +1482,14 @@ export default function PipelineKanban() {
                         <Plus className="w-4 h-4" />
                         {t('kanban.item.addItemShort')}
                       </button>
-                    </div>
+                    </VirtualStageItems>
                   </div>
                 </div>
                 );
               })}
 
               {/* Add Stage Column */}
-              <div className="w-80 flex-shrink-0">
-                <div
-                  className="bg-muted/50 rounded-xl p-6 h-full border-2 border-dashed border-border flex flex-col items-center justify-center text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
-                  onClick={() => setShowCreateStageModal(true)}
-                >
-                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-3">
-                    <Plus className="w-6 h-6 text-primary" />
-                  </div>
-                  <h3 className="text-sm font-medium mb-1">{t('kanban.stage.addStage')}</h3>
-                  <p className="text-xs text-center">{t('kanban.stage.addStageDescription')}</p>
-                </div>
-              </div>
+              <AddStageColumn onAdd={() => setShowCreateStageModal(true)} />
 
               {/* Empty state for no stages */}
               {stages.length === 0 && (

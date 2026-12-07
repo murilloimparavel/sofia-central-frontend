@@ -718,6 +718,7 @@
       "conversationMoved": "Item moved successfully",
       "conversationMoveError": "Error moving item",
       "loadDataError": "Error loading pipeline data",
+      "retry": "Try again",
       "stageCreated": "Stage created successfully",
       "stageCreateError": "Error creating stage",
       "stageUpdated": "Stage updated successfully",

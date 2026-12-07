@@ -674,6 +674,7 @@
       "conversationMoved": "Conversazione spostata con successo",
       "conversationMoveError": "Errore nello spostamento della conversazione",
       "loadDataError": "Errore nel caricamento dei dati della pipeline",
+      "retry": "Riprova",
       "stageCreated": "Fase creata con successo",
       "stageCreateError": "Errore nella creazione della fase",
       "stageUpdated": "Fase aggiornata con successo",
