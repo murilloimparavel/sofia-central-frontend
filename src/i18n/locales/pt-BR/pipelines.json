@@ -719,6 +719,7 @@
       "conversationMoved": "Item movido com sucesso",
       "conversationMoveError": "Erro ao mover item",
       "loadDataError": "Erro ao carregar dados do pipeline",
+      "retry": "Tentar novamente",
       "stageCreated": "Etapa criada com sucesso",
       "stageCreateError": "Erro ao criar etapa",
       "stageUpdated": "Etapa atualizada com sucesso",
