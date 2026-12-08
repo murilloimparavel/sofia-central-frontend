@@ -297,6 +297,12 @@
     "save": "Salvar",
     "confirm": "Confirmar"
   },
+  "duplicate": {
+    "title": "Este contacto já está registado",
+    "description": "Este aviso refere-se aos dados enviados na última tentativa.",
+    "open": "Abrir contacto existente",
+    "dismiss": "Fechar aviso"
+  },
   "messages": {
     "loadError": "Erro ao carregar contatos",
     "searchError": "Erro ao buscar contatos",

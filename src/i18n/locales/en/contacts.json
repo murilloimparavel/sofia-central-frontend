@@ -297,6 +297,12 @@
     "save": "Save",
     "confirm": "Confirm"
   },
+  "duplicate": {
+    "title": "This contact already exists",
+    "description": "This notice refers to the details submitted in your last attempt.",
+    "open": "Open existing contact",
+    "dismiss": "Dismiss notice"
+  },
   "messages": {
     "loadError": "Error loading contacts",
     "searchError": "Error searching contacts",

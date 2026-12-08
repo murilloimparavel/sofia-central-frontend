@@ -78,6 +78,7 @@ export default function Contacts() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [contactToDelete, setContactToDelete] = useState<Contact | null>(null);
   const [formLoading, setFormLoading] = useState(false);
+  const [duplicateContacts, setDuplicateContacts] = useState<Array<{ id: string; name: string | null; field: string }> | null>(null);
   const [conversationModalOpen, setConversationModalOpen] = useState(false);
   const [conversationContact, setConversationContact] = useState<Contact | null>(null);
   const [detailsContact, setDetailsContact] = useState<Contact | null>(null);
@@ -100,6 +101,10 @@ export default function Contacts() {
   // contact now happens inline inside ContactDetailsCard (view <-> edit toggle in
   // place), not via a separate route/page.
   const isNewRoute = contactIdFromRoute === 'new';
+
+  useEffect(() => {
+    if (!isNewRoute) setDuplicateContacts(null);
+  }, [isNewRoute]);
 
   // Load contacts
   const loadContacts = useCallback(
@@ -768,6 +773,11 @@ export default function Contacts() {
       }
     } catch (error) {
       console.error('Error saving contact:', error);
+      const response = (error as AxiosError<{ error?: { code?: string; details?: { contacts?: Array<{ id: string; name: string | null; field: string }> } } }>).response;
+      if (!editingContactId && response?.data?.error?.code === 'RESOURCE_ALREADY_EXISTS' && Array.isArray(response.data.error.details?.contacts)) {
+        setDuplicateContacts(response.data.error.details.contacts);
+        return;
+      }
       toast.error(editingContactId ? t('messages.updateError') : t('messages.createError'));
     } finally {
       setFormLoading(false);
@@ -810,6 +820,9 @@ export default function Contacts() {
       {isNewRoute ? (
         <ContactFormPage
           loading={formLoading}
+          duplicateContacts={duplicateContacts}
+          onDismissDuplicate={() => setDuplicateContacts(null)}
+          onOpenDuplicate={id => navigate(`/contacts/${id}`)}
           onSubmit={handleContactFormSubmit}
           onClose={handleCancelNewContact}
         />
