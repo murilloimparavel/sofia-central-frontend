@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '@/services/core/api';
 import KnowledgeBasesPage from './KnowledgeBasesPage';
 
-const access = vi.hoisted(() => { const state = { create: true, publish: true }; return { state, can: (_resource: string, action: string) => action === 'create' ? state.create : action === 'publish' ? state.publish : true }; });
+const access = vi.hoisted(() => { const state = { create: true, publish: true, apiKeysRead: true }; return { state, can: (resource: string, action: string) => resource === 'ai_api_keys' && action === 'read' ? state.apiKeysRead : action === 'create' ? state.create : action === 'publish' ? state.publish : true }; });
 vi.mock('@/contexts/PermissionsContext', () => ({ usePermissions: () => ({ isReady: true, can: access.can }) }));
 vi.mock('@/components/agents/AgentsTabsLayout', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/services/core/api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
@@ -13,7 +13,7 @@ vi.mock('@/services/agents', () => ({ getAccessibleAgents: vi.fn().mockResolvedV
 const base = { id: 'base-1', name: 'Atendimento', description: 'Regras', status: 'active', legacy_default: true, lock_version: 2, entries_count: 1, published_count: 1, can_archive: true, can_publish_entries: true };
 function open(path = '/agents/knowledge') { return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/agents/knowledge" element={<KnowledgeBasesPage />} /><Route path="/agents/knowledge/:baseId" element={<KnowledgeBasesPage />} /></Routes></MemoryRouter>); }
 describe('knowledge bases', () => {
-  beforeEach(() => { vi.clearAllMocks(); access.state.create = true; access.state.publish = true; });
+  beforeEach(() => { vi.clearAllMocks(); access.state.create = true; access.state.publish = true; access.state.apiKeysRead = true; });
   it('lists bases and opens the selected base with a scoped entry query', async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: { data: url === '/knowledge_bases' ? [base] : url === '/knowledge_bases/base-1' ? base : [] } }));
     open(); const user = userEvent.setup(); await user.click(await screen.findByRole('link', { name: /Atendimento/ }));
@@ -92,5 +92,83 @@ describe('knowledge bases', () => {
     expect(screen.getByText('Quarto')).toBeInTheDocument();
     expect(screen.getByText('Pousada')).toBeInTheDocument();
     expect(screen.getByText('O quarto fica na Pousada.')).toBeInTheDocument();
+  });
+  it('shows inherited ETL defaults and saves a base provider/model override without credentials', async () => {
+    const settings = { provider: null, model: null, inherited: { provider: 'openrouter', model: 'model-a' }, providers: [{ id: 'openrouter', label: 'OpenRouter', models: [{ id: 'model-a', label: 'Modelo A' }] }, { id: 'anthropic', label: 'Anthropic', models: [{ id: 'model-b', label: 'Modelo B' }] }], lock_version: 3 };
+    vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: { data: url === '/knowledge_bases/base-1' ? base : url === '/knowledge_bases/base-1/etl_settings' ? settings : [] } }));
+    vi.mocked(api.patch)
+      .mockResolvedValueOnce({ data: { data: { provider: 'anthropic', model: 'model-b', inherited: settings.inherited, lock_version: 4 } } })
+      .mockResolvedValueOnce({ data: { data: { provider: 'openrouter', model: 'model-a', inherited: settings.inherited, lock_version: 5 } } });
+    open('/agents/knowledge/base-1'); const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Processamento do grafo' }));
+    const inheritedStatus = (await screen.findAllByRole('status'))[0];
+    expect(inheritedStatus).toHaveTextContent('OpenRouter');
+    expect(inheritedStatus).toHaveTextContent('Modelo A');
+    await user.click(screen.getByRole('checkbox', { name: /Usar padrão herdado/ }));
+    await user.selectOptions(screen.getByLabelText('Provedor do ETL'), 'anthropic');
+    await user.selectOptions(screen.getByLabelText('Modelo do ETL'), 'model-b');
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await user.click(screen.getByRole('button', { name: 'Processamento do grafo' }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
+    expect(screen.getByLabelText('Provedor do ETL')).toHaveValue('anthropic');
+    await user.click(screen.getByRole('button', { name: 'Salvar configuração' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/knowledge_bases/base-1/etl_settings', { provider: 'anthropic', model: 'model-b', lock_version: 3 }));
+    expect(await screen.findByText('Configuração do ETL salva.')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Provedor do ETL'), 'openrouter');
+    await user.selectOptions(screen.getByLabelText('Modelo do ETL'), 'model-a');
+    await user.click(screen.getByRole('button', { name: 'Salvar configuração' }));
+    await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/knowledge_bases/base-1/etl_settings', { provider: 'openrouter', model: 'model-a', lock_version: 4 }));
+  });
+  it('keeps archived ETL settings read-only', async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: { data: url === '/knowledge_bases/base-1' ? { ...base, status: 'archived' } : { provider: 'openai', model: 'model-a', inherited: null, providers: [{ id: 'openai', label: 'OpenAI', models: [{ id: 'model-a', label: 'Modelo A' }] }], lock_version: 1 } } }));
+    open('/agents/knowledge/base-1'); const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Processamento do grafo' }));
+    expect(await screen.findByText('Esta base está arquivada. A configuração é somente leitura.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Provedor do ETL')).toBeDisabled();
+    expect(screen.getByLabelText('Modelo do ETL')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Salvar configuração' })).toBeDisabled();
+  });
+  it('offers an explicit reload after an ETL settings conflict', async () => {
+    const settings = { provider: null, model: null, inherited: { provider: 'openrouter', model: 'model-a' }, providers: [{ id: 'anthropic', label: 'Anthropic', models: [{ id: 'model-b', label: 'Modelo B' }] }], lock_version: 3 };
+    vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: { data: url === '/knowledge_bases/base-1' ? base : settings } }));
+    vi.mocked(api.patch).mockRejectedValue({ response: { status: 409 } });
+    open('/agents/knowledge/base-1'); const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Processamento do grafo' }));
+    await user.click(screen.getByRole('checkbox', { name: /Usar padrão herdado/ }));
+    await user.selectOptions(screen.getByLabelText('Provedor do ETL'), 'anthropic');
+    await user.selectOptions(screen.getByLabelText('Modelo do ETL'), 'model-b');
+    await user.click(screen.getByRole('button', { name: 'Salvar configuração' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/foi alterada por outra pessoa/);
+    await user.click(screen.getByRole('button', { name: 'Recarregar configuração' }));
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/knowledge_bases/base-1/etl_settings'));
+    expect(await screen.findByRole('checkbox', { name: /Usar padrão herdado/ })).toBeChecked();
+  });
+  it('shows a saved override that is no longer in the provider catalog', async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: { data: url === '/knowledge_bases/base-1' ? base : { provider: 'openai', model: 'retired-model', inherited: null, providers: [{ id: 'openai', label: 'OpenAI', models: [{ id: 'current-model', label: 'Modelo atual' }] }], lock_version: 5 } } }));
+    open('/agents/knowledge/base-1'); const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Processamento do grafo' }));
+    expect(await screen.findByText(/A escolha salva \(openai · retired-model\) não está disponível no catálogo atual/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Provedor do ETL')).toBeEnabled();
+  });
+  it('labels an inherited installation endpoint without exposing its internal provider id', async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: { data: url === '/knowledge_bases/base-1' ? base : { provider: null, model: null, inherited: { provider: 'legacy_openai_compatible', model: 'gpt-4.1-nano' }, providers: [], lock_version: 1 } } }));
+    open('/agents/knowledge/base-1'); const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Processamento do grafo' }));
+    const inheritedStatus = (await screen.findAllByRole('status'))[0];
+    expect(inheritedStatus).toHaveTextContent('Endpoint da instalação');
+    expect(inheritedStatus).toHaveTextContent('gpt-4.1-nano');
+    expect(screen.queryByText('legacy_openai_compatible')).not.toBeInTheDocument();
+    expect(screen.getByText(/Se o ETL estiver habilitado.*poderá gerar custo/)).toBeInTheDocument();
+  });
+  it('does not allow manual model selection when the provider catalog is unavailable', async () => {
+    access.state.apiKeysRead = false;
+    vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: { data: url === '/knowledge_bases/base-1' ? base : { provider: null, model: null, inherited: null, providers: [], catalog_available: false, lock_version: 1 } } }));
+    open('/agents/knowledge/base-1'); const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Processamento do grafo' }));
+    expect(await screen.findByText(/O catálogo de provedores não está disponível/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Provedor do ETL')).toBeDisabled();
+    expect(screen.getByLabelText('Modelo do ETL')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Salvar configuração' })).toBeDisabled();
   });
 });
