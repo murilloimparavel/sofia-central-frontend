@@ -289,6 +289,12 @@
     "save": "Enregistrer",
     "confirm": "Confirmer"
   },
+  "duplicate": {
+    "title": "Ce contact existe déjà",
+    "description": "Ce message concerne les informations envoyées lors de la dernière tentative.",
+    "open": "Ouvrir le contact existant",
+    "dismiss": "Fermer le message"
+  },
   "messages": {
     "loadError": "Erreur lors du chargement des contacts",
     "searchError": "Erreur lors de la recherche des contacts",
