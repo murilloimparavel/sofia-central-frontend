@@ -20,7 +20,7 @@ export interface WhatsappTemplateDefinition {
   language: string;
   category: string;
   components: Array<Record<string, unknown>>;
-  variables: Array<Record<string, unknown>>;
+  variables: Array<{ name: string; example?: string; [key: string]: unknown }>;
   active: boolean;
   publications: WhatsappTemplatePublication[];
 }
