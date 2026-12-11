@@ -34,6 +34,7 @@ import GlobalMessageTemplateService, {
   type GlobalTemplateProvider,
 } from '@/services/messageTemplates/globalMessageTemplatesService';
 import WhatsappCloudTemplateService, {
+  publicationOutcome,
   type WhatsappTemplateDefinition,
 } from '@/services/messageTemplates/whatsappCloudTemplateService';
 import { getStatusBadgeKey } from '@/components/chat/message-template/templateStatus';
@@ -699,14 +700,13 @@ export default function MessageTemplates() {
                   return;
                 }
                 const publications = await WhatsappCloudTemplateService.publish(publishTarget.id, selectedWabas);
-                const failed = publications.filter(publication => publication.status === 'failed' || Boolean(publication.operational_error));
-                const unknown = publications.filter(publication => publication.status === 'submission_unknown');
+                const failed = publications.filter(publication => publication.status === 'failed' || (publication.status !== 'submission_unknown' && Boolean(publication.operational_error)));
                 const rejected = publications.filter(publication => publication.status === 'rejected');
-                if (failed.length) {
+                if (publicationOutcome(publications) === 'unknown') {
+                  toast.error('A Meta pode ter recebido a solicitação. Sincronize a WABA antes de tentar novamente.');
+                } else if (failed.length) {
                   const reason = failed.find(publication => publication.operational_error)?.operational_error;
                   toast.error(reason || `${failed.length} publicação(ões) falharam. Confira o status por WABA.`);
-                } else if (unknown.length) {
-                  toast.error('A Meta pode ter recebido a solicitação. Sincronize a WABA antes de tentar novamente.');
                 } else if (rejected.length) {
                   const reason = rejected.find(publication => publication.rejected_reason)?.rejected_reason;
                   toast.error(reason || 'A Meta rejeitou o template. Confira o motivo no status da WABA.');

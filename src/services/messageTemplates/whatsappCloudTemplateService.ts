@@ -25,6 +25,14 @@ export interface WhatsappTemplateDefinition {
   publications: WhatsappTemplatePublication[];
 }
 
+export function publicationOutcome(publications: WhatsappTemplatePublication[]): 'unknown' | 'failed' | 'rejected' | 'pending' | 'other' {
+  if (publications.some(publication => publication.status === 'submission_unknown')) return 'unknown';
+  if (publications.some(publication => publication.status === 'failed' || Boolean(publication.operational_error))) return 'failed';
+  if (publications.some(publication => publication.status === 'rejected')) return 'rejected';
+  if (publications.some(publication => publication.status === 'pending' || publication.status === 'submitting')) return 'pending';
+  return 'other';
+}
+
 const service = {
   async targets(): Promise<Array<{ waba_id: string; inboxes: Array<{ inbox_id: string; name: string; phone_number: string }> }>> {
     const { data } = await api.get('/whatsapp_template_definitions/targets');
