@@ -34,6 +34,7 @@ import GlobalMessageTemplateService, {
   type GlobalTemplateProvider,
 } from '@/services/messageTemplates/globalMessageTemplatesService';
 import WhatsappCloudTemplateService, {
+  publicationOutcome,
   type WhatsappTemplateDefinition,
 } from '@/services/messageTemplates/whatsappCloudTemplateService';
 import { getStatusBadgeKey } from '@/components/chat/message-template/templateStatus';
@@ -313,12 +314,14 @@ export default function MessageTemplates() {
         }
       }
       setEditing(null);
-      await loadTemplates();
     } catch (e) {
       toast.error(
         extractError(e).message || t(editing ? 'messages.updateError' : 'messages.createError'),
       );
+      return false;
     }
+    await loadTemplates();
+    return true;
   };
 
   const requestDelete = (template: MessageTemplate) => {
@@ -600,12 +603,7 @@ export default function MessageTemplates() {
         mode={editing ? 'edit' : 'create'}
         template={editing || undefined}
         channelType={formChannelType}
-        bodyTextMaxLength={
-          scope.kind === 'cloud' ||
-          (scope.kind === 'inbox' && scope.inbox.provider === 'whatsapp_cloud')
-            ? 1024
-            : undefined
-        }
+        bodyTextMaxLength={scope.kind === 'cloud' || (scope.kind === 'inbox' && scope.inbox.provider === 'whatsapp_cloud') ? 1024 : undefined}
         defaultLanguage={scope.kind !== 'inbox' ? 'pt_BR' : 'en_US'}
         channelOptions={scope.kind === 'global' ? globalChannelOptions : undefined}
         channelSelectLabel={t('form.provider')}
@@ -688,7 +686,39 @@ export default function MessageTemplates() {
             <Button disabled={!selectedWabas.length || isPublishing} loading={isPublishing} onClick={async () => {
               if (!publishTarget) return;
               setIsPublishing(true);
-              try { await WhatsappCloudTemplateService.publish(publishTarget.id, selectedWabas); toast.success('Solicitações de publicação processadas'); setPublishTarget(null); await loadTemplates(); }
+              try {
+                const bodyText = String(publishTarget.components.find(component => component.type === 'BODY')?.text || '');
+                const bodyVariables = Array.from(
+                  bodyText.matchAll(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g),
+                  match => match[1],
+                );
+                const missingBodyExamples = [...new Set(bodyVariables)].filter(name =>
+                  !publishTarget.variables.some(variable => variable.name === name && variable.example?.trim()),
+                );
+                if (missingBodyExamples.length) {
+                  toast.error(`Informe exemplos para as variáveis antes de publicar: ${missingBodyExamples.join(', ')}.`);
+                  return;
+                }
+                const publications = await WhatsappCloudTemplateService.publish(publishTarget.id, selectedWabas);
+                const failed = publications.filter(publication => publication.status === 'failed' || (publication.status !== 'submission_unknown' && Boolean(publication.operational_error)));
+                const rejected = publications.filter(publication => publication.status === 'rejected');
+                if (publicationOutcome(publications) === 'unknown') {
+                  toast.error('A Meta pode ter recebido a solicitação. Sincronize a WABA antes de tentar novamente.');
+                } else if (failed.length) {
+                  const reason = failed.find(publication => publication.operational_error)?.operational_error;
+                  toast.error(reason || `${failed.length} publicação(ões) falharam. Confira o status por WABA.`);
+                } else if (rejected.length) {
+                  const reason = rejected.find(publication => publication.rejected_reason)?.rejected_reason;
+                  toast.error(reason || 'A Meta rejeitou o template. Confira o motivo no status da WABA.');
+                } else {
+                  const pending = publications.filter(publication => publication.status === 'pending' || publication.status === 'submitting');
+                  toast.success(pending.length
+                    ? 'Solicitação enviada à Meta. A aprovação ainda está pendente.'
+                    : 'Status da publicação atualizado. Confira o resultado por WABA.');
+                }
+                setPublishTarget(null);
+                await loadTemplates();
+              }
               catch (error) { toast.error(extractError(error).message || 'Falha ao publicar template'); }
               finally { setIsPublishing(false); }
             }}>Publicar nos destinos selecionados</Button>

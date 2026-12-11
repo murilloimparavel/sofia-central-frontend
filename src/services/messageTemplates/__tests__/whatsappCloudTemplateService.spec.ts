@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const apiMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
 vi.mock('@/services/core/api', () => ({ default: apiMock }));
 
-import service from '../whatsappCloudTemplateService';
+import service, { publicationOutcome } from '../whatsappCloudTemplateService';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -20,6 +20,14 @@ describe('WhatsApp Cloud template service', () => {
     expect(apiMock.post).toHaveBeenCalledWith('/whatsapp_template_definitions/definition-1/publish', {
       waba_ids: ['waba-1', 'waba-2'],
     });
+  });
+
+  it('prioritizes ambiguous submissions even when they contain an operational error or another WABA failed', () => {
+    const ambiguous = { id: 'p1', waba_id: 'w1', status: 'submission_unknown', operational_error: 'timeout' };
+    const failed = { id: 'p2', waba_id: 'w2', status: 'failed', operational_error: 'invalid' };
+    expect(publicationOutcome([ambiguous])).toBe('unknown');
+    expect(publicationOutcome([failed, ambiguous])).toBe('unknown');
+    expect(publicationOutcome([failed])).toBe('failed');
   });
 
   it('creates a definition through the Cloud component contract', async () => {
