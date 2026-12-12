@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +36,37 @@ describe('knowledge bases', () => {
   it('does not offer publishing entries in a restricted base', async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: { data: url === '/knowledge_bases/base-1' ? { ...base, legacy_default: false, can_publish_entries: false } : [] } })); open('/agents/knowledge/base-1'); const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Nova informação' })); expect(screen.queryByRole('button', { name: 'Publicar' })).not.toBeInTheDocument(); expect(screen.getByText(/consulta pelos agentes depende da configuração/i)).toBeInTheDocument();
+  });
+  it('guards SPA section changes while an entry has unsaved edits', async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: { data: url === '/knowledge_bases/base-1' ? base : url === '/knowledge_entries' ? [{ id: 'entry-1', title: 'Check-in', body: 'Às 14h', content_type: 'faq', tags: [], source: '', status: 'draft', can_edit: true }] : [] } }));
+    open('/agents/knowledge/base-1'); const user = userEvent.setup();
+    await user.click(await screen.findByRole('heading', { name: 'Check-in' }));
+    await user.clear(screen.getByLabelText('Conteúdo')); await user.type(screen.getByLabelText('Conteúdo'), 'Às 15h');
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const sourcesTab = document.querySelector('nav[aria-label="Seções da base"] button:nth-child(2)')!;
+    fireEvent.click(sourcesTab);
+    expect(confirmSpy).toHaveBeenCalledWith('Descartar alteração não salva?');
+    expect(screen.getByLabelText('Conteúdo')).toHaveValue('Às 15h');
+    expect(document.querySelector('nav[aria-label="Seções da base"] button:first-child')).toHaveAttribute('aria-current', 'page');
+    confirmSpy.mockReturnValue(true);
+    fireEvent.click(sourcesTab);
+    await waitFor(() => expect(document.querySelector('nav[aria-label="Seções da base"] button:nth-child(2)')).toHaveAttribute('aria-current', 'page'));
+    expect(screen.queryByLabelText('Conteúdo')).not.toBeInTheDocument();
+    confirmSpy.mockRestore();
+  });
+  it('clears the section dirty guard after saving an entry', async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: { data: url === '/knowledge_bases/base-1' ? base : [] } }));
+    vi.mocked(api.post).mockResolvedValue({ data: { data: { id: 'entry-1', title: 'Check-in', body: 'Às 14h', content_type: 'faq', tags: [], source: '', status: 'draft' } } });
+    open('/agents/knowledge/base-1'); const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Nova informação' }));
+    await user.type(screen.getByLabelText('Título'), 'Check-in'); await user.type(screen.getByLabelText('Conteúdo'), 'Às 14h');
+    await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+    await waitFor(() => expect(screen.queryByLabelText('Conteúdo')).not.toBeInTheDocument());
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await user.click(screen.getByRole('button', { name: 'Fontes' }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Fontes' })).toHaveAttribute('aria-current', 'page');
+    confirmSpy.mockRestore();
   });
   it('tests retrieval with the selected base endpoint', async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: { data: url === '/knowledge_bases/base-1' ? base : [] } }));

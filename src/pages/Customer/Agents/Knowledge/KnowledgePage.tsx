@@ -41,7 +41,7 @@ export default function KnowledgePage() {
   return <AgentsTabsLayout tab="knowledge"><KnowledgeEntries /></AgentsTabsLayout>;
 }
 
-export function KnowledgeEntries({ baseId, canPublish = true, active = true, selectedEntryId, onSelectedEntryOpened }: { baseId?: string; canPublish?: boolean; active?: boolean; selectedEntryId?: string; onSelectedEntryOpened?: () => void }) {
+export function KnowledgeEntries({ baseId, canPublish = true, active = true, selectedEntryId, onSelectedEntryOpened, onDirtyChange }: { baseId?: string; canPublish?: boolean; active?: boolean; selectedEntryId?: string; onSelectedEntryOpened?: () => void; onDirtyChange?: (dirty: boolean) => void }) {
   const { can, isReady } = usePermissions();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [query, setQuery] = useState('');
@@ -52,6 +52,7 @@ export function KnowledgeEntries({ baseId, canPublish = true, active = true, sel
   const [editorBaseline, setEditorBaseline] = useState<Entry | null>(null);
   const [busy, setBusy] = useState(false);
   const editorDirty = !!editor && JSON.stringify(editor) !== JSON.stringify(editorBaseline);
+  useEffect(() => { onDirtyChange?.(editorDirty); }, [editorDirty, onDirtyChange]);
   const openEditor = (entry: Entry) => { setEditor(entry); setEditorBaseline(entry); };
   const closeEditor = () => {
     if (busy || (editorDirty && !window.confirm('Descartar alterações não salvas?'))) return;
@@ -118,6 +119,7 @@ export function KnowledgeEntries({ baseId, canPublish = true, active = true, sel
       }
       toast.success('Informação salva.');
       setEditor(null);
+      setEditorBaseline(null);
       await load();
     } catch {
       toast.error(draftCreated ? 'Rascunho salvo, mas não foi possível concluir a publicação. Tente novamente.' : 'Não foi possível salvar. Confira sua permissão e tente novamente.');
