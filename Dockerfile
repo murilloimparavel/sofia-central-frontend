@@ -35,8 +35,9 @@ RUN npm run build
 # Production stage
 FROM nginx:1.31.8-alpine3.24@sha256:713fc2ebfd92e8217db451477182ee91944b123d2b1ee9fd5a8c6e91ca6c3a11
 
-# Alpine v3.24 fixed the Trivy findings in libxslt at 1.1.43-r4.
-RUN apk add --no-cache --upgrade 'libxslt=1.1.43-r4'
+# Alpine v3.24 fixes CVE-2026-140044 in the BusyBox packages at r32.
+RUN apk add --no-cache --upgrade 'libxslt=1.1.43-r4' \
+    'busybox=1.37.0-r32' 'busybox-binsh=1.37.0-r32' 'ssl_client=1.37.0-r32'
 
 # Copy built assets from builder
 COPY --from=builder /app/dist /usr/share/nginx/html
