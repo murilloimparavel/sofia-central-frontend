@@ -35,8 +35,8 @@ RUN npm run build
 # Production stage
 FROM nginx:1.31.8-alpine3.24@sha256:713fc2ebfd92e8217db451477182ee91944b123d2b1ee9fd5a8c6e91ca6c3a11
 
-# Alpine v3.24 fixed the Trivy findings in libxslt at 1.1.43-r4.
-RUN apk add --no-cache --upgrade 'libxslt=1.1.43-r4'
+# Apply Alpine security updates to the pinned runtime image.
+RUN apk upgrade --no-cache && apk add --no-cache --upgrade 'libxslt>=1.1.43-r4'
 
 # Copy built assets from builder
 COPY --from=builder /app/dist /usr/share/nginx/html
