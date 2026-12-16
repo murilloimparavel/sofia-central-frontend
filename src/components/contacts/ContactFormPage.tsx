@@ -3,18 +3,29 @@ import { ArrowLeft, X } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
 import ContactDetailsCard from './ContactDetailsCard';
 import type { ContactFormData } from '@/types/contacts';
+import { useEffect, useRef } from 'react';
 
 interface ContactFormPageProps {
   loading?: boolean;
   onSubmit: (data: ContactFormData) => void | Promise<void>;
   onClose: () => void;
+  duplicateContacts?: Array<{ id: string; name: string | null; field: string }> | null;
+  onDismissDuplicate?: () => void;
+  onOpenDuplicate?: (id: string) => void;
 }
 
 /** "/contacts/new" — full page hosting just the (empty, editable) Detalhes card, no
  *  Pipeline/Notas/Jornada columns (the prototype's Novo Contato has none of those —
  *  they only make sense once the contact exists). */
-export default function ContactFormPage({ loading, onSubmit, onClose }: ContactFormPageProps) {
+export default function ContactFormPage({ loading, onSubmit, onClose, duplicateContacts, onDismissDuplicate, onOpenDuplicate }: ContactFormPageProps) {
   const { t } = useLanguage('contacts');
+  const duplicateNoticeRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!duplicateContacts) return;
+    duplicateNoticeRef.current?.scrollIntoView?.({ block: 'center' });
+    duplicateNoticeRef.current?.focus({ preventScroll: true });
+  }, [duplicateContacts]);
 
   return (
     <div className="h-full flex flex-col">
@@ -33,6 +44,24 @@ export default function ContactFormPage({ loading, onSubmit, onClose }: ContactF
 
       <div className="flex-1 overflow-auto pt-4">
         <div className="max-w-2xl">
+          {duplicateContacts && (
+            <div ref={duplicateNoticeRef} role="alert" tabIndex={-1} className="mb-4 rounded-md border border-amber-500 bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-50">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-semibold">{t('duplicate.title')}</p>
+                  <p>{t('duplicate.description')}</p>
+                  {Array.from(new Map(duplicateContacts.map(contact => [contact.id, contact])).values()).map(contact => (
+                    <button key={contact.id} type="button" className="mt-2 mr-3 underline font-medium" onClick={() => onOpenDuplicate?.(contact.id)}>
+                      {t('duplicate.open')}{contact.name ? `: ${contact.name}` : ''}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" aria-label={t('duplicate.dismiss')} onClick={onDismissDuplicate} className="shrink-0 rounded p-1">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
           <ContactDetailsCard isNew loading={loading} onSave={onSubmit} onCancelNew={onClose} />
         </div>
       </div>

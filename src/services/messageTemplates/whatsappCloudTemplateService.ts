@@ -20,9 +20,17 @@ export interface WhatsappTemplateDefinition {
   language: string;
   category: string;
   components: Array<Record<string, unknown>>;
-  variables: Array<Record<string, unknown>>;
+  variables: Array<{ name: string; example?: string; [key: string]: unknown }>;
   active: boolean;
   publications: WhatsappTemplatePublication[];
+}
+
+export function publicationOutcome(publications: WhatsappTemplatePublication[]): 'unknown' | 'failed' | 'rejected' | 'pending' | 'other' {
+  if (publications.some(publication => publication.status === 'submission_unknown')) return 'unknown';
+  if (publications.some(publication => publication.status === 'failed' || Boolean(publication.operational_error))) return 'failed';
+  if (publications.some(publication => publication.status === 'rejected')) return 'rejected';
+  if (publications.some(publication => publication.status === 'pending' || publication.status === 'submitting')) return 'pending';
+  return 'other';
 }
 
 const service = {

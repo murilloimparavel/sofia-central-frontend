@@ -289,6 +289,12 @@
     "save": "Guardar",
     "confirm": "Confirmar"
   },
+  "duplicate": {
+    "title": "Este contacto ya existe",
+    "description": "Este aviso se refiere a los datos enviados en el último intento.",
+    "open": "Abrir contacto existente",
+    "dismiss": "Cerrar aviso"
+  },
   "messages": {
     "loadError": "Error al cargar contactos",
     "searchError": "Error al buscar contactos",

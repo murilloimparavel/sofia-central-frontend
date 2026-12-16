@@ -47,7 +47,7 @@ const MessageTextarea: React.FC<{
   variableLabel?: string;
   variableHelpText?: string;
   variableSampleName?: string;
-  bodyTextMaxLength?: number;
+  maxLength?: number;
   characterCountLabel?: string;
   characterLimitMessage?: string;
 }> = ({
@@ -59,7 +59,7 @@ const MessageTextarea: React.FC<{
   variableLabel,
   variableHelpText,
   variableSampleName,
-  bodyTextMaxLength,
+  maxLength,
   characterCountLabel,
   characterLimitMessage,
 }) => {
@@ -103,7 +103,7 @@ const MessageTextarea: React.FC<{
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
         rows={rows}
-        aria-describedby={bodyTextMaxLength ? 'template-body-character-help' : undefined}
+        aria-describedby={maxLength ? 'template-body-character-help' : undefined}
         className="pr-20"
       />
       <div className="absolute top-2 right-2 flex items-center gap-1">
@@ -163,28 +163,14 @@ const MessageTextarea: React.FC<{
           </PopoverContent>
         </Popover>
       </div>
-      {bodyTextMaxLength && characterCountLabel && (
-        <div
-          id="template-body-character-help"
-          className="mt-1 flex items-start justify-between gap-3 text-xs"
-          aria-live="polite"
-        >
-          <span className={characterCount > bodyTextMaxLength ? 'font-medium text-destructive' : 'text-muted-foreground'}>
-            {characterCount > bodyTextMaxLength && characterLimitMessage
+      {maxLength && characterCountLabel && (
+        <div id="template-body-character-help" className="mt-1 flex items-start justify-between gap-3 text-xs" aria-live="polite">
+          <span className={characterCount > maxLength ? 'font-medium text-destructive' : 'text-muted-foreground'}>
+            {characterCount > maxLength && characterLimitMessage
               ? characterLimitMessage
-              : characterCountLabel
-                  .replace('{{current}}', String(characterCount))
-                  .replace('{{max}}', String(bodyTextMaxLength))}
+              : characterCountLabel.replace('{{current}}', String(characterCount)).replace('{{max}}', String(maxLength))}
           </span>
-          <span
-            className={
-              characterCount > bodyTextMaxLength
-                ? 'shrink-0 font-medium text-destructive'
-                : 'shrink-0 text-muted-foreground'
-            }
-          >
-            {characterCount}/{bodyTextMaxLength}
-          </span>
+          <span className={characterCount > maxLength ? 'shrink-0 font-medium text-destructive' : 'shrink-0 text-muted-foreground'}>{characterCount}/{maxLength}</span>
         </div>
       )}
     </div>
@@ -195,7 +181,7 @@ interface TemplateFormModalProps {
   isOpen: boolean;
   template?: MessageTemplate;
   onClose: () => void;
-  onSave: (template: TemplateFormData) => void;
+  onSave: (template: TemplateFormData) => void | boolean | Promise<void | boolean>;
   mode: 'create' | 'edit';
   /**
    * Drives the field config: structured channels (WhatsApp/FB/IG) render the
@@ -231,7 +217,6 @@ interface TemplateFormModalProps {
   variableHelpText?: string;
   /** Placeholder name inserted by the variable helper (preselected for overtype). */
   variableSampleName?: string;
-  /** Provider-specific character limit for structured template BODY text. */
   bodyTextMaxLength?: number;
 }
 
@@ -291,6 +276,7 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
   );
 
   const [formData, setFormData] = useState<TemplateFormData>(buildEmptyForm);
+  const [isSaving, setIsSaving] = useState(false);
 
   const detectedVariables = useMemo(() => detectTemplateFormVariables(formData), [formData]);
 
@@ -336,7 +322,8 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelType]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (isSaving) return;
     // Validate based on channel type
     if (isStructured) {
       if (!formData.name.trim() || !formData.bodyText?.trim()) {
@@ -350,8 +337,61 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
       }
     }
 
-    onSave(formData);
-    onClose();
+    if (channelType === 'Channel::WhatsappCloud') {
+      const name = formData.name.trim();
+      if (!/^[a-z0-9_]+$/.test(name)) {
+        toast.error('O nome deve conter apenas letras minúsculas, números e underscore.');
+        return;
+      }
+      if (!['NONE', 'TEXT'].includes(formData.headerFormat || 'NONE')) {
+        toast.error('WhatsApp Cloud aceita apenas cabeçalho de texto neste fluxo.');
+        return;
+      }
+      if (formData.headerFormat === 'TEXT' && !formData.headerText?.trim()) {
+        toast.error('Preencha o texto do cabeçalho ou selecione “Sem cabeçalho”.');
+        return;
+      }
+      if (formData.headerText?.match(/\{\{\s*[a-zA-Z0-9_.]+\s*\}\}/)) {
+        toast.error('Variáveis no cabeçalho ainda não são suportadas.');
+        return;
+      }
+      if (formData.footerText?.match(/\{\{\s*[a-zA-Z0-9_.]+\s*\}\}/)) {
+        toast.error('Variáveis no rodapé não são suportadas.');
+        return;
+      }
+      const tokens = Array.from((formData.bodyText || '').matchAll(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g), match => match[1]);
+      const positional = tokens.filter(token => /^\d+$/.test(token));
+      const named = tokens.filter(token => !/^\d+$/.test(token));
+      if (positional.length && named.length) {
+        toast.error('Use variáveis posicionais ou nomeadas, sem misturar os formatos.');
+        return;
+      }
+      if (named.some(token => !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(token))) {
+        toast.error('Variáveis nomeadas devem usar letras, números e underscore, começando por letra ou underscore.');
+        return;
+      }
+      const positions = [...new Set(positional.map(Number))].sort((a, b) => a - b);
+      if (positions.some((position, index) => position !== index + 1)) {
+        toast.error('Variáveis posicionais devem ser numeradas em sequência a partir de {{1}}.');
+        return;
+      }
+      if ((formData.buttons?.length ?? 0) > 3 || formData.buttons?.some(button =>
+        !button.text.trim() ||
+        (button.type === 'URL' && (!button.url?.trim() || button.url.includes('{{'))) ||
+        (button.type === 'PHONE_NUMBER' && !button.phone_number?.trim()),
+      )) {
+        toast.error('Revise os botões: texto e destino são obrigatórios; URLs dinâmicas não são suportadas.');
+        return;
+      }
+    }
+
+    setIsSaving(true);
+    try {
+      const result = await onSave(formData);
+      if (result !== false) onClose();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const addButton = () => {
@@ -372,7 +412,11 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
     setFormData(prev => ({
       ...prev,
       buttons:
-        prev.buttons?.map((btn, i) => (i === index ? { ...btn, [field]: value } : btn)) || [],
+        prev.buttons?.map((btn, i) => {
+          if (i !== index) return btn;
+          if (field === 'type') return { type: value as typeof btn.type, text: btn.text };
+          return { ...btn, [field]: value };
+        }) || [],
     }));
   };
 
@@ -395,13 +439,11 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
   };
 
   const isFormValid = isStructured
-    ? formData.name.trim() &&
-      formData.bodyText?.trim() &&
-      !(bodyTextMaxLength && Array.from(formData.bodyText).length > bodyTextMaxLength)
+    ? formData.name.trim() && formData.bodyText?.trim() && !(channelType === 'Channel::WhatsappCloud' && Array.from(formData.bodyText).length > 1024)
     : formData.name.trim() && formData.content.trim();
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={open => { if (!open && !isSaving) onClose(); }}>
       <DialogContent
         className="!max-w-[95vw] !w-[95vw] max-h-[90vh] overflow-hidden"
         style={{ maxWidth: '95vw', width: '95vw' }}
@@ -601,17 +643,9 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
                     variableLabel={insertVariableLabel}
                     variableHelpText={variableHelpText}
                     variableSampleName={variableSampleName}
-                    bodyTextMaxLength={bodyTextMaxLength}
-                    characterCountLabel={
-                      bodyTextMaxLength
-                        ? t('settings.messageTemplates.form.bodyCharacterCount')
-                        : undefined
-                    }
-                    characterLimitMessage={
-                      bodyTextMaxLength
-                        ? t('settings.messageTemplates.form.bodyCharacterLimit')
-                        : undefined
-                    }
+                    maxLength={bodyTextMaxLength}
+                    characterCountLabel={bodyTextMaxLength ? t('settings.messageTemplates.form.bodyCharacterCount') : undefined}
+                    characterLimitMessage={bodyTextMaxLength ? t('settings.messageTemplates.form.bodyCharacterLimit') : undefined}
                   />
                   <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
                     {t('settings.messageTemplates.form.variablesHelp')}
@@ -810,10 +844,10 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
         </div>
 
         <DialogFooter className="mt-4">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={isSaving}>
             {t('settings.messageTemplates.form.cancel')}
           </Button>
-          <Button onClick={handleSave} disabled={!isFormValid}>
+          <Button onClick={handleSave} disabled={!isFormValid || isSaving} loading={isSaving}>
             {mode === 'create'
               ? t('settings.messageTemplates.form.create')
               : t('settings.messageTemplates.form.save')}
