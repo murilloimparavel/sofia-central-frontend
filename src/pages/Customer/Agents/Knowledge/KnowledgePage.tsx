@@ -38,6 +38,10 @@ const statuses: Record<string, string> = {
 };
 const field = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm';
 export default function KnowledgePage() {
+  return <AgentsTabsLayout tab="knowledge"><KnowledgeEntries /></AgentsTabsLayout>;
+}
+
+export function KnowledgeEntries({ baseId, canPublish = true, active = true, selectedEntryId, onSelectedEntryOpened, onDirtyChange }: { baseId?: string; canPublish?: boolean; active?: boolean; selectedEntryId?: string; onSelectedEntryOpened?: () => void; onDirtyChange?: (dirty: boolean) => void }) {
   const { can, isReady } = usePermissions();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [query, setQuery] = useState('');
@@ -45,19 +49,27 @@ export default function KnowledgePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [editor, setEditor] = useState<Entry | null>(null);
+  const [editorBaseline, setEditorBaseline] = useState<Entry | null>(null);
   const [busy, setBusy] = useState(false);
+  const editorDirty = !!editor && JSON.stringify(editor) !== JSON.stringify(editorBaseline);
+  useEffect(() => { onDirtyChange?.(editorDirty); }, [editorDirty, onDirtyChange]);
+  const openEditor = (entry: Entry) => { setEditor(entry); setEditorBaseline(entry); };
+  const closeEditor = () => {
+    if (busy || (editorDirty && !window.confirm('Descartar alterações não salvas?'))) return;
+    setEditor(null); setEditorBaseline(null);
+  };
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const { data } = await api.get('/knowledge_entries', { params: { q: query, status } });
+      const { data } = await api.get('/knowledge_entries', { params: { q: query, status, ...(baseId ? { knowledge_base_id: baseId } : {}) } });
       setEntries(data.data || []);
     } catch {
       setError('Não foi possível carregar a base de conhecimento. Tente novamente.');
     } finally {
       setLoading(false);
     }
-  }, [query, status]);
+  }, [query, status, baseId]);
   useEffect(() => {
     if (!isReady || !can('ai_knowledge', 'read')) return;
     const timer = setTimeout(() => {
@@ -65,22 +77,41 @@ export default function KnowledgePage() {
     }, 250);
     return () => clearTimeout(timer);
   }, [load, isReady, can]);
-  const editable = !!editor && (!editor.id || editor.can_edit === true);
+  useEffect(() => {
+    if (!selectedEntryId || !can('ai_knowledge', 'read')) return;
+    let current = true;
+    api.get(`/knowledge_entries/${selectedEntryId}`).then(({ data }) => {
+      if (!current) return;
+      openEditor(data.data);
+      onSelectedEntryOpened?.();
+    }).catch(() => { if (current) toast.error('Não foi possível abrir este conteúdo para revisão.'); });
+    return () => { current = false; };
+  }, [selectedEntryId, can, onSelectedEntryOpened]);
+  useEffect(() => {
+    if (!editorDirty) return;
+    const preventLoss = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener('beforeunload', preventLoss);
+    return () => window.removeEventListener('beforeunload', preventLoss);
+  }, [editorDirty]);
+  const editable = active && !!editor && (!editor.id || editor.can_edit === true);
   const save = async (nextStatus: string) => {
     if (!editor || !editor.title.trim() || !editor.body.trim()) {
       toast.error('Preencha o título e o conteúdo.');
       return;
     }
     setBusy(true);
+    let draftCreated = false;
     try {
       const { id } = editor;
-      const payload = { title: editor.title, body: editor.body, content_type: editor.content_type, tags: editor.tags, source: editor.source, status: editor.status };
+      const payload = { title: editor.title, body: editor.body, content_type: editor.content_type, tags: editor.tags, source: editor.source, status: editor.status, ...(baseId ? { knowledge_base_id: baseId } : {}) };
       if (id)
         await api.patch(`/knowledge_entries/${id}`, {
           ai_knowledge_entry: { ...payload, status: nextStatus },
         });
       else {
         const { data } = await api.post('/knowledge_entries', { ai_knowledge_entry: payload });
+        draftCreated = true;
+        setEditor({ ...editor, ...data.data, id: data.data.id, status: 'draft' });
         if (nextStatus === 'published' || nextStatus === 'archived')
           await api.post(
             `/knowledge_entries/${data.data.id}/${nextStatus === 'published' ? 'publish' : 'archive'}`,
@@ -88,15 +119,17 @@ export default function KnowledgePage() {
       }
       toast.success('Informação salva.');
       setEditor(null);
+      setEditorBaseline(null);
       await load();
     } catch {
-      toast.error('Não foi possível salvar. Confira sua permissão e tente novamente.');
+      toast.error(draftCreated ? 'Rascunho salvo, mas não foi possível concluir a publicação. Tente novamente.' : 'Não foi possível salvar. Confira sua permissão e tente novamente.');
+      if (draftCreated) void load();
     } finally {
       setBusy(false);
     }
   };
   return (
-    <AgentsTabsLayout tab="knowledge">
+    <>
       <div className="overflow-y-auto p-6 space-y-5">
         <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-muted-foreground">
           Cadastre fatos, regras e respostas que mudam pouco. Preços e disponibilidade devem ser
@@ -127,10 +160,10 @@ export default function KnowledgePage() {
               </option>
             ))}
           </select>
-          {can('ai_knowledge', 'create') && (
+          {active && can('ai_knowledge', 'create') && (
             <button
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
-              onClick={() => setEditor(blank())}
+              onClick={() => openEditor(blank())}
             >
               <Plus className="size-4" />
               Nova informação
@@ -158,7 +191,7 @@ export default function KnowledgePage() {
               <button
                 key={entry.id}
                 className="rounded-xl border border-border p-5 text-left hover:border-primary/50"
-                onClick={() => setEditor(entry)}
+                onClick={() => openEditor(entry)}
               >
                 <div className="flex justify-between gap-3">
                   <h2 className="font-semibold">{entry.title}</h2>
@@ -176,7 +209,7 @@ export default function KnowledgePage() {
           </div>
         )}
         {editor && (
-          <Dialog open onOpenChange={open => !open && !busy && setEditor(null)}>
+          <Dialog open onOpenChange={open => !open && closeEditor()}>
             <DialogContent
               aria-describedby={undefined}
               className="max-w-2xl max-h-[90vh] overflow-y-auto space-y-4"
@@ -238,18 +271,20 @@ export default function KnowledgePage() {
                 />
               </label>
               <div className="flex flex-wrap gap-2 justify-end">
-                {editor.id && editor.can_edit === false && can('ai_knowledge', 'create') && (
+                {active && editor.id && editor.can_edit === false && can('ai_knowledge', 'create') && (
                   <button
                     className="rounded-lg border px-4 py-2"
-                    onClick={() =>
-                      setEditor({
+                    onClick={() => {
+                      const correction = {
                         ...editor,
                         id: '',
                         status: 'draft',
                         can_edit: true,
                         source: `Correção de ${editor.id}${editor.source ? ` — ${editor.source}` : ''}`,
-                      })
-                    }
+                      };
+                      setEditor(correction);
+                      setEditorBaseline(correction);
+                    }}
                   >
                     Sugerir correção
                   </button>
@@ -257,13 +292,13 @@ export default function KnowledgePage() {
                 <button
                   className="rounded-lg border px-4 py-2"
                   disabled={busy}
-                  onClick={() => setEditor(null)}
+                  onClick={closeEditor}
                 >
                   Fechar
                 </button>
                 {(editor.id
-                  ? can('ai_knowledge', 'update') && editor.can_edit !== false
-                  : can('ai_knowledge', 'create')) && (
+                  ? active && can('ai_knowledge', 'update') && editor.can_edit !== false
+                  : active && can('ai_knowledge', 'create')) && (
                   <button
                     disabled={busy}
                     className="rounded-lg border px-4 py-2"
@@ -272,7 +307,7 @@ export default function KnowledgePage() {
                     Salvar rascunho
                   </button>
                 )}
-                {can('ai_knowledge', 'publish') && editor.can_publish !== false && (
+                {active && canPublish && can('ai_knowledge', 'publish') && editor.can_publish !== false && (
                   <>
                     <button
                       disabled={busy}
@@ -295,6 +330,6 @@ export default function KnowledgePage() {
           </Dialog>
         )}
       </div>
-    </AgentsTabsLayout>
+    </>
   );
 }
