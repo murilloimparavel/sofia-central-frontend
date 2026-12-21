@@ -10,6 +10,9 @@ vi.mock('@/hooks/useLanguage', () => ({
 vi.mock('@/components/ai_agents/Forms/SubAgentsForm', () => ({
   default: () => <div data-testid="sub-agents-form" />,
 }));
+vi.mock('../sections/KnowledgeBasesSection', () => ({
+  default: () => <div data-testid="knowledge-bases-section" />,
+}));
 vi.mock('../sections/ToolsSection', () => ({
   default: () => <div data-testid="tools-section" />,
 }));
@@ -21,6 +24,7 @@ vi.mock('../sections/MCPServersSection', () => ({
 }));
 
 const BLOCK_TITLES = {
+  knowledgeBases: 'Bases de conhecimento',
   subAgents: 'edit.menu.subAgents',
   tools: 'edit.menu.tools',
   integrations: 'edit.menu.integrations',
@@ -49,10 +53,11 @@ const renderAccordion = (agentType: string) =>
   );
 
 describe('AgentToolsAccordion', () => {
-  it('renders the 4 collapsible blocks, in order, for an llm agent', () => {
+  it('renders the 5 collapsible blocks, in order, for an llm agent', () => {
     renderAccordion('llm');
     const headers = screen.getAllByRole('button').map(button => button.textContent);
     expect(headers).toEqual([
+      BLOCK_TITLES.knowledgeBases,
       BLOCK_TITLES.subAgents,
       BLOCK_TITLES.tools,
       BLOCK_TITLES.integrations,
@@ -79,9 +84,10 @@ describe('AgentToolsAccordion', () => {
     ]);
   });
 
-  it('omits Sub Agentes for a2a agents, keeping the 3 tool blocks', () => {
+  it('omits Sub Agentes for a2a agents, keeping knowledge and the 3 tool blocks', () => {
     renderAccordion('a2a');
     expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual([
+      BLOCK_TITLES.knowledgeBases,
       BLOCK_TITLES.tools,
       BLOCK_TITLES.integrations,
       BLOCK_TITLES.mcpServers,
