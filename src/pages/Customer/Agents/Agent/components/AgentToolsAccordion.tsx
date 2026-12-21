@@ -1,8 +1,9 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@evoapi/design-system';
-import { Users, Wrench, Plug, Server } from 'lucide-react';
+import { Users, Wrench, Plug, Server, BookOpen } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
 import SubAgentsForm, { SubAgentsData } from '@/components/ai_agents/Forms/SubAgentsForm';
 import ToolsSection from '../sections/ToolsSection';
+import KnowledgeBasesSection from '../sections/KnowledgeBasesSection';
 import IntegrationsSection from '../sections/IntegrationsSection';
 import MCPServersSection from '../sections/MCPServersSection';
 import { CustomTool, MCPServerConfig } from '@/types/ai';
@@ -63,7 +64,23 @@ const AgentToolsAccordion = ({
   const iconClass = 'mr-3 h-[18px] w-[18px] text-primary';
 
   return (
-    <Accordion type="multiple" defaultValue={showSubAgents ? ['subAgents'] : ['tools']}>
+    <Accordion type="multiple" defaultValue={showSubAgents ? ['subAgents', 'knowledgeBases'] : ['tools', 'knowledgeBases']}>
+      {showToolBlocks && (
+        <>
+          <AccordionItem value="knowledgeBases" className={itemClass}>
+            <AccordionTrigger className={triggerClass}>
+              <span className="flex flex-1 items-center">
+                <BookOpen className={iconClass} />
+                Bases de conhecimento
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className={contentClass}>
+              <KnowledgeBasesSection key={agentId} agentId={agentId} />
+            </AccordionContent>
+          </AccordionItem>
+
+        </>
+      )}
       {showSubAgents && (
         <AccordionItem value="subAgents" className={itemClass}>
           <AccordionTrigger className={triggerClass}>
