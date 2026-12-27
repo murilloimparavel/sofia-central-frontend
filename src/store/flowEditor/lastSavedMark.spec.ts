@@ -6,6 +6,7 @@ import {
 } from './lastSavedMark';
 
 beforeEach(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-05-20T16:00:00Z'));
   window.localStorage.clear();
 });
 

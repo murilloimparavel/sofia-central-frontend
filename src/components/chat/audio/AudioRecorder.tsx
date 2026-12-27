@@ -39,6 +39,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
     recordingData,
     startRecording,
     stopRecording,
+    cancelRecording,
     deleteRecording,
     isSupported,
   } = useAudioRecorder({
@@ -86,10 +87,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
   }, [hasRecording, recordingData]);
 
   const handleCancel = () => {
-    if (isRecording) {
-      stopRecording();
-    }
-    deleteRecording();
+    cancelRecording();
     setLevels(new Array(WAVEFORM_BARS).fill(0.15));
     onRecordingCancel?.();
   };

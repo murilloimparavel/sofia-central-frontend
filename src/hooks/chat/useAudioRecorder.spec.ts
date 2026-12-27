@@ -2,6 +2,26 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useAudioRecorder } from './useAudioRecorder';
 
+const { opusInstances } = vi.hoisted(() => ({ opusInstances: [] as Array<Record<string, any>> }));
+
+vi.mock('opus-recorder', () => ({
+  default: class MockOpusRecorder {
+    config: Record<string, unknown>;
+    ondataavailable: (chunk: Uint8Array) => void = () => {};
+    start = vi.fn(async () => {});
+    stop = vi.fn(async () => {
+      this.ondataavailable(new Uint8Array([79, 103, 103, 83]));
+    });
+    pause = vi.fn();
+    resume = vi.fn();
+
+    constructor(config: Record<string, unknown>) {
+      this.config = config;
+      opusInstances.push(this);
+    }
+  },
+}));
+
 // ─── Mocks ───────────────────────────────────────────────────────────────────
 
 vi.mock('sonner', () => ({
@@ -40,8 +60,9 @@ class MockMediaRecorder {
   resume() { this.state = 'recording'; }
 }
 
+const mockTrackStop = vi.fn();
 const mockStream = {
-  getTracks: () => [{ stop: vi.fn() }],
+  getTracks: () => [{ stop: mockTrackStop }],
 } as unknown as MediaStream;
 
 const mockAudioContext = {
@@ -90,6 +111,10 @@ afterEach(() => {
 // ─── Tests ───────────────────────────────────────────────────────────────────
 
 describe('useAudioRecorder', () => {
+  beforeEach(() => {
+    opusInstances.length = 0;
+  });
+
   it('starts with no recording', () => {
     const { result } = renderHook(() => useAudioRecorder());
 
@@ -217,5 +242,105 @@ describe('useAudioRecorder', () => {
     });
 
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+  });
+
+  it('uses the self-hosted OGG/Opus encoder for WhatsApp Cloud recordings', async () => {
+    const { result } = renderHook(() => useAudioRecorder({ preferWhatsAppCloudFormat: true }));
+
+    await act(async () => {
+      await result.current.startRecording();
+    });
+
+    expect(opusInstances).toHaveLength(1);
+    expect(opusInstances[0].config).toMatchObject({
+      encoderPath: '/opus-recorder/encoderWorker.min.js',
+      encoderApplication: 2048,
+      encoderSampleRate: 48000,
+      encoderBitRate: 48000,
+      numberOfChannels: 1,
+      encoderComplexity: 10,
+      streamPages: true,
+      rawOpus: false,
+    });
+    expect(result.current.isRecording).toBe(true);
+
+    await act(async () => {
+      result.current.stopRecording();
+      await Promise.resolve();
+    });
+
+    expect(result.current.recordingData?.file.type).toBe('audio/ogg');
+    expect(result.current.hasRecording).toBe(true);
+  });
+
+  it('pauses and resumes the OGG/Opus encoder with the recording controls', async () => {
+    const { result } = renderHook(() => useAudioRecorder({ preferWhatsAppCloudFormat: true }));
+
+    await act(async () => {
+      await result.current.startRecording();
+    });
+    act(() => result.current.pauseRecording());
+    act(() => result.current.resumeRecording());
+
+    expect(opusInstances[0].pause).toHaveBeenCalledOnce();
+    expect(opusInstances[0].resume).toHaveBeenCalledOnce();
+  });
+
+  it('cancels an OGG/Opus recording without publishing a recording result', async () => {
+    const { result } = renderHook(() => useAudioRecorder({ preferWhatsAppCloudFormat: true }));
+
+    await act(async () => {
+      await result.current.startRecording();
+    });
+    act(() => result.current.cancelRecording());
+
+    expect(opusInstances[0].stop).toHaveBeenCalledOnce();
+    expect(result.current.hasRecording).toBe(false);
+    expect(result.current.recordingData).toBeNull();
+    expect(result.current.isRecording).toBe(false);
+  });
+
+  it('ignores a late encoder stop after cancellation and a new recording starts', async () => {
+    const { result } = renderHook(() => useAudioRecorder({ preferWhatsAppCloudFormat: true }));
+
+    await act(async () => {
+      await result.current.startRecording();
+    });
+    let finishOldStop: (() => void) | undefined;
+    opusInstances[0].stop.mockImplementation(
+      () => new Promise<void>(resolve => { finishOldStop = resolve; }),
+    );
+
+    act(() => result.current.stopRecording());
+    act(() => result.current.cancelRecording());
+    await act(async () => {
+      await result.current.startRecording();
+    });
+    expect(result.current.isRecording).toBe(true);
+    expect(opusInstances).toHaveLength(2);
+
+    await act(async () => {
+      finishOldStop?.();
+      await Promise.resolve();
+    });
+
+    expect(result.current.isRecording).toBe(true);
+    expect(result.current.recordingData).toBeNull();
+    expect(result.current.hasRecording).toBe(false);
+  });
+
+  it('stops microphone and encoder resources when the PTT recorder unmounts', async () => {
+    mockTrackStop.mockClear();
+    const { result, unmount } = renderHook(() => useAudioRecorder({ preferWhatsAppCloudFormat: true }));
+
+    await act(async () => {
+      await result.current.startRecording();
+    });
+    unmount();
+
+    expect(opusInstances[0].stop).toHaveBeenCalledOnce();
+    expect(mockTrackStop).toHaveBeenCalledOnce();
+    await Promise.resolve();
+    expect(mockAudioContext.close).toHaveBeenCalled();
   });
 });
