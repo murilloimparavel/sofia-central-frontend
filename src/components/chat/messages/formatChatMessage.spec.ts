@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatChatMessage, sanitizeChatMessageHTML } from './formatChatMessage';
+import { formatChatMessage } from './formatChatMessage';
 
 describe('formatChatMessage', () => {
   it('handles empty and falsy input safely', () => {

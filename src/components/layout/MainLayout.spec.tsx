@@ -25,12 +25,12 @@ vi.mock('@/hooks/useDashboardApps', () => ({
 }));
 
 vi.mock('@/utils/injectDashboardApps', () => ({
-  injectDashboardAppsIntoMenu: (items: any[]) => items,
+  injectDashboardAppsIntoMenu: (items: unknown[]) => items,
 }));
 
 vi.mock('./config/menuItems', () => ({
   getCustomerMenuItems: () => [],
-  filterMenuItemsByPermissions: (items: any[]) => items,
+  filterMenuItemsByPermissions: (items: unknown[]) => items,
 }));
 
 vi.mock('./components', async () => ({
@@ -51,19 +51,19 @@ vi.mock('sonner', () => ({
 }));
 
 vi.mock('@evoapi/design-system', () => ({
-  Button: ({ children, onClick, ...props }: any) => (
+  Button: ({ children, onClick, ...props }: React.ComponentProps<"button">) => (
     <button type="button" onClick={onClick} {...props}>{children}</button>
   ),
-  TooltipProvider: ({ children }: any) => <>{children}</>,
-  Tooltip: ({ children }: any) => <>{children}</>,
-  TooltipTrigger: ({ children }: any) => <>{children}</>,
-  TooltipContent: ({ children }: any) => <>{children}</>,
-  Dialog: ({ children }: any) => <>{children}</>,
-  DialogContent: ({ children }: any) => <div>{children}</div>,
-  DialogHeader: ({ children }: any) => <div>{children}</div>,
-  DialogTitle: ({ children }: any) => <div>{children}</div>,
-  DialogDescription: ({ children }: any) => <div>{children}</div>,
-  DialogFooter: ({ children }: any) => <div>{children}</div>,
+  TooltipProvider: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  Tooltip: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  TooltipTrigger: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  TooltipContent: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  Dialog: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  DialogContent: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DialogHeader: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DialogTitle: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DialogDescription: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DialogFooter: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
 }));
 
 const mockUseMenuState = vi.hoisted(() => vi.fn());

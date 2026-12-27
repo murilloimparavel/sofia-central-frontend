@@ -442,14 +442,13 @@ export const useAudioRecorder = (options?: UseAudioRecorderOptions): UseAudioRec
       cleanupResources();
     }
 
-    if (recordingData) URL.revokeObjectURL(recordingData.url);
     setIsRecording(false);
     setIsPaused(false);
     setDuration(0);
     setAudioLevel(0);
     setHasRecording(false);
     setRecordingData(null);
-  }, [recordingData]);
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -480,12 +479,13 @@ export const useAudioRecorder = (options?: UseAudioRecorderOptions): UseAudioRec
       } else {
         cleanupResources();
       }
-      if (recordingData) URL.revokeObjectURL(recordingData.url);
     };
-    // Refs own every active recorder and resource. The latest output URL is
-    // released by deleteRecording or the cancel handler before unmount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!recordingData) return;
+    return () => URL.revokeObjectURL(recordingData.url);
+  }, [recordingData]);
 
   const pauseRecording = useCallback(() => {
     if (isRecording && !isPaused) {
@@ -511,12 +511,11 @@ export const useAudioRecorder = (options?: UseAudioRecorderOptions): UseAudioRec
   }, [isRecording, isPaused]);
 
   const deleteRecording = useCallback(() => {
-    if (recordingData) URL.revokeObjectURL(recordingData.url);
     setRecordingData(null);
     setHasRecording(false);
     setDuration(0);
     setAudioLevel(0);
-  }, [recordingData]);
+  }, []);
 
   return {
     isRecording,

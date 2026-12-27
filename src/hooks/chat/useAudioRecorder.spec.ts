@@ -2,7 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useAudioRecorder } from './useAudioRecorder';
 
-const { opusInstances } = vi.hoisted(() => ({ opusInstances: [] as Array<Record<string, any>> }));
+const { opusInstances } = vi.hoisted(() => ({ opusInstances: [] as Array<{
+  config: Record<string, unknown>;
+  stop: import('vitest').Mock<() => Promise<void>>;
+  pause: () => void;
+  resume: () => void;
+}> }));
 
 vi.mock('opus-recorder', () => ({
   default: class MockOpusRecorder {
@@ -146,6 +151,16 @@ describe('useAudioRecorder', () => {
 
     expect(result.current.hasRecording).toBe(true);
     expect(result.current.isRecording).toBe(false);
+  });
+
+  it('releases an unsent recording URL when the owner unmounts', async () => {
+    const { result, unmount } = renderHook(() => useAudioRecorder());
+    await act(async () => { await result.current.startRecording(); });
+    act(() => result.current.stopRecording());
+    const url = result.current.recordingData?.url;
+    expect(url).toBe('blob:mock');
+    unmount();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(url);
   });
 
   it('increments duration while recording', async () => {
