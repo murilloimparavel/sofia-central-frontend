@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import AudioRecorder from './AudioRecorder';
 
@@ -18,6 +18,7 @@ const recorder = {
   recordingData: null,
   startRecording: vi.fn(),
   stopRecording: vi.fn(),
+  cancelRecording: vi.fn(),
   deleteRecording: vi.fn(),
   isSupported: true,
 };
@@ -39,6 +40,18 @@ beforeEach(() => {
 // the bars are flex-shrink-0 (32 * 2px + 31 * 3px = 157px minimum), so without
 // overflow-hidden they spill over the send button on narrow screens (EVO-2234).
 describe('AudioRecorder responsive waveform (EVO-2234)', () => {
+  it('cancels the recording without going through the send/stop action', async () => {
+    const onRecordingCancel = vi.fn();
+    render(<AudioRecorder onRecordingComplete={vi.fn()} onRecordingCancel={onRecordingCancel} />);
+
+    fireEvent.click(screen.getByTitle('Cancelar'));
+
+    expect(recorder.cancelRecording).toHaveBeenCalledOnce();
+    expect(recorder.stopRecording).not.toHaveBeenCalled();
+    expect(recorder.deleteRecording).not.toHaveBeenCalled();
+    expect(onRecordingCancel).toHaveBeenCalledOnce();
+  });
+
   it('fills the row on mobile and clips the bars instead of letting them spill', () => {
     render(<AudioRecorder onRecordingComplete={vi.fn()} />);
 

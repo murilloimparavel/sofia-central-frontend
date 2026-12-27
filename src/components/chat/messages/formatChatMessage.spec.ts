@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatChatMessage, sanitizeChatMessageHTML } from './formatChatMessage';
+import { formatChatMessage } from './formatChatMessage';
 
 describe('formatChatMessage', () => {
   it('handles empty and falsy input safely', () => {
@@ -62,7 +62,7 @@ describe('formatChatMessage', () => {
       'https://crcn.com.br/reservas',
       'https://wa.me/5564981289820',
     ]);
-    expect(result.html).toContain('<a href="https://crcn.com.br/reservas" target="_blank" rel="noopener noreferrer" class="text-blue-500 underline break-all hover:text-blue-400">https://crcn.com.br/reservas</a>');
+    expect(result.html).toContain('<a href="https://crcn.com.br/reservas" target="_blank" rel="noopener noreferrer" class="font-medium text-current underline decoration-current/70 underline-offset-2 break-all hover:opacity-80">https://crcn.com.br/reservas</a>');
   });
 
   it('does not break URLs that contain underscores into italic', () => {
@@ -82,7 +82,7 @@ describe('formatChatMessage', () => {
     const input = '<p>Veja <a href="https://crcn.com.br">nosso site</a> e também https://google.com</p>';
     const result = formatChatMessage(input);
     expect(result.html).toContain('<a href="https://crcn.com.br">nosso site</a>');
-    expect(result.html).toContain('<a href="https://google.com" target="_blank" rel="noopener noreferrer" class="text-blue-500 underline break-all hover:text-blue-400">https://google.com</a>');
+    expect(result.html).toContain('<a href="https://google.com" target="_blank" rel="noopener noreferrer" class="font-medium text-current underline decoration-current/70 underline-offset-2 break-all hover:opacity-80">https://google.com</a>');
     expect(result.detectedUrls).toContain('https://crcn.com.br');
     expect(result.detectedUrls).toContain('https://google.com');
   });

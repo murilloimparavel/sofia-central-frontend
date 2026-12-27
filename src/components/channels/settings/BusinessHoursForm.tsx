@@ -50,7 +50,7 @@ export default function BusinessHoursForm({
   workingHoursEnabled = false,
   outOfOfficeMessage = '',
   outOfOfficeMessageTemplateId = null,
-  workingHours = [],
+  workingHours,
   timezone,
   registerSave,
   onUpdate,

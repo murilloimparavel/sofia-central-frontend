@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import React from 'react';
+import userEvent from '@testing-library/user-event';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { Settings } from 'lucide-react';
@@ -24,17 +25,17 @@ vi.mock('@/hooks/useDashboardApps', () => ({
 }));
 
 vi.mock('@/utils/injectDashboardApps', () => ({
-  injectDashboardAppsIntoMenu: (items: any[]) => items,
+  injectDashboardAppsIntoMenu: (items: unknown[]) => items,
 }));
 
 vi.mock('./config/menuItems', () => ({
   getCustomerMenuItems: () => [],
-  filterMenuItemsByPermissions: (items: any[]) => items,
+  filterMenuItemsByPermissions: (items: unknown[]) => items,
 }));
 
-vi.mock('./components', () => ({
+vi.mock('./components', async () => ({
   Header: () => <div data-testid="header" />,
-  Sidebar: () => <div data-testid="sidebar" />,
+  Sidebar: (await import('./components/Sidebar')).default,
 }));
 
 vi.mock('@/components/WelcomeTourModal', () => ({
@@ -50,15 +51,19 @@ vi.mock('sonner', () => ({
 }));
 
 vi.mock('@evoapi/design-system', () => ({
-  Button: ({ children, onClick, ...props }: any) => (
+  Button: ({ children, onClick, ...props }: React.ComponentProps<"button">) => (
     <button type="button" onClick={onClick} {...props}>{children}</button>
   ),
-  Dialog: ({ children }: any) => <>{children}</>,
-  DialogContent: ({ children }: any) => <div>{children}</div>,
-  DialogHeader: ({ children }: any) => <div>{children}</div>,
-  DialogTitle: ({ children }: any) => <div>{children}</div>,
-  DialogDescription: ({ children }: any) => <div>{children}</div>,
-  DialogFooter: ({ children }: any) => <div>{children}</div>,
+  TooltipProvider: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  Tooltip: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  TooltipTrigger: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  TooltipContent: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  Dialog: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  DialogContent: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DialogHeader: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DialogTitle: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DialogDescription: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  DialogFooter: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
 }));
 
 const mockUseMenuState = vi.hoisted(() => vi.fn());
@@ -89,7 +94,7 @@ const defaultMenuState = () => ({
 
 import MainLayout from './MainLayout';
 
-describe('MainLayout — backdrop dismissal', () => {
+describe('MainLayout — submenu dismissal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.setItem('sidebar-collapsed', 'true');
@@ -106,41 +111,44 @@ describe('MainLayout — backdrop dismissal', () => {
     );
   }
 
-  it('renders accessible backdrop when activeSubmenu is set and sidebar is collapsed', () => {
+  it('renders an accessible close button when activeSubmenu is set and sidebar is collapsed', () => {
     renderLayout();
-    const backdrop = screen.getByRole('button', { name: 'sidebar.closeSubmenu' });
-    expect(backdrop).toBeInTheDocument();
-    expect(backdrop).toHaveAttribute('tabIndex', '0');
+    const closeButton = screen.getByRole('button', { name: 'sidebar.closeSubmenu' });
+    expect(closeButton).toBeInTheDocument();
+    expect(closeButton.tabIndex).toBe(0);
   });
 
-  it('calls setActiveSubmenu(null) when backdrop is clicked', () => {
+  it('calls setActiveSubmenu(null) when the close button is clicked', () => {
     renderLayout();
-    const backdrop = screen.getByRole('button', { name: 'sidebar.closeSubmenu' });
-    fireEvent.click(backdrop);
+    const closeButton = screen.getByRole('button', { name: 'sidebar.closeSubmenu' });
+    fireEvent.click(closeButton);
     expect(mockSetActiveSubmenu).toHaveBeenCalledWith(null);
   });
 
-  it('calls setActiveSubmenu(null) when Enter is pressed on backdrop', () => {
+  it('calls setActiveSubmenu(null) when Enter is pressed on the close button', async () => {
     renderLayout();
-    const backdrop = screen.getByRole('button', { name: 'sidebar.closeSubmenu' });
-    fireEvent.keyDown(backdrop, { key: 'Enter' });
+    const closeButton = screen.getByRole('button', { name: 'sidebar.closeSubmenu' });
+    closeButton.focus();
+    await userEvent.keyboard('{Enter}');
     expect(mockSetActiveSubmenu).toHaveBeenCalledWith(null);
   });
 
-  it('calls setActiveSubmenu(null) when Space is pressed on backdrop', () => {
+  it('calls setActiveSubmenu(null) when Space is pressed on the close button', async () => {
     renderLayout();
-    const backdrop = screen.getByRole('button', { name: 'sidebar.closeSubmenu' });
-    fireEvent.keyDown(backdrop, { key: ' ' });
+    const closeButton = screen.getByRole('button', { name: 'sidebar.closeSubmenu' });
+    closeButton.focus();
+    await userEvent.keyboard('[Space]');
     expect(mockSetActiveSubmenu).toHaveBeenCalledWith(null);
   });
 
-  it('does not render backdrop when sidebar is expanded', () => {
+  it('shows an inline close button without a flyout when expanded', () => {
     localStorage.setItem('sidebar-collapsed', 'false');
     renderLayout();
-    expect(screen.queryByRole('button', { name: 'sidebar.closeSubmenu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'sidebar.closeSubmenu' })).toBeInTheDocument();
   });
 
-  it('does not render backdrop when activeSubmenu is null', () => {
+  it('does not render the close button when activeSubmenu is null', () => {
     mockUseMenuState.mockReturnValue({ ...defaultMenuState(), activeSubmenu: null });
     renderLayout();
     expect(screen.queryByRole('button', { name: 'sidebar.closeSubmenu' })).not.toBeInTheDocument();

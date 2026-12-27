@@ -51,14 +51,14 @@ export const availableModels = [
   // Perplexity's Sonar Chat Completions endpoint retired on 2026-09-27. Keep
   // existing saved values editable as custom models, but don't offer retired pins.
   // `global.` where Bedrock offers global routing, `us.` only where it does not, so the
-  // picker never pins data residency the deployment did not ask for. Sonnet 4.5 EOL from
-  // 2026-09-29.
+  // picker never pins data residency the deployment did not ask for. Keep legacy IDs
+  // selectable for existing deployments and make their lifecycle visible.
   { value: 'bedrock/global.anthropic.claude-opus-5', label: 'Claude Opus 5 (Bedrock)', provider: 'bedrock' },
   { value: 'bedrock/global.anthropic.claude-sonnet-5', label: 'Claude Sonnet 5 (Bedrock)', provider: 'bedrock' },
-  { value: 'bedrock/global.anthropic.claude-sonnet-4-5-20250929-v1:0', label: 'Claude Sonnet 4.5 (Bedrock)', provider: 'bedrock' },
-  { value: 'bedrock/us.meta.llama3-1-70b-instruct-v1:0', label: 'Llama 3.1 70B (Bedrock)', provider: 'bedrock' },
-  { value: 'bedrock/us.deepseek.r1-v1:0', label: 'DeepSeek R1 (Bedrock)', provider: 'bedrock' },
-  { value: 'bedrock/mistral.mistral-7b-instruct-v0:2', label: 'Mistral 7B (Bedrock)', provider: 'bedrock' },
+  { value: 'bedrock/global.anthropic.claude-sonnet-4-5-20250929-v1:0', label: 'Claude Sonnet 4.5 (Bedrock, Legacy)', provider: 'bedrock', lifecycle: 'Legacy' },
+  { value: 'bedrock/us.meta.llama3-1-70b-instruct-v1:0', label: 'Llama 3.1 70B (Bedrock, Legacy)', provider: 'bedrock', lifecycle: 'Legacy' },
+  { value: 'bedrock/us.deepseek.r1-v1:0', label: 'DeepSeek R1 (Bedrock, Legacy)', provider: 'bedrock', lifecycle: 'Legacy' },
+  { value: 'bedrock/mistral.mistral-7b-instruct-v0:2', label: 'Mistral 7B (Bedrock, Legacy)', provider: 'bedrock', lifecycle: 'Legacy' },
   { value: 'bedrock/amazon.nova-micro-v1:0', label: 'Amazon Nova Micro (Bedrock)', provider: 'bedrock' },
   // Vertex has no listing endpoint and no rolling alias, so these are pinned by hand.
   // Gemini 2.5's retirement date was reached on 2026-10-16; keep retired IDs out of the picker.

@@ -86,7 +86,7 @@ describe('Sidebar — collapsed + activeSubmenu', () => {
   it('flyout container is always mounted when collapsed (for CSS transitions)', () => {
     const { container } = renderSidebar({ activeSubmenu: null });
     // The flyout container must exist in DOM even when inactive so transitions work
-    const flyout = container.querySelector('.absolute.left-16');
+    const flyout = container.querySelector('[role="dialog"]');
     expect(flyout).toBeInTheDocument();
     expect(flyout?.className).toMatch(/opacity-0/);
     expect(flyout?.className).toMatch(/pointer-events-none/);
@@ -94,14 +94,14 @@ describe('Sidebar — collapsed + activeSubmenu', () => {
 
   it('flyout container shows with opacity-100 when activeSubmenu is set', () => {
     const { container } = renderSidebar({ activeSubmenu: settingsItem });
-    const flyout = container.querySelector('.absolute.left-16');
+    const flyout = container.querySelector('[role="dialog"]');
     expect(flyout?.className).toMatch(/opacity-100/);
     expect(flyout?.className).not.toMatch(/pointer-events-none/);
   });
 
   it('does not render collapsed flyout container when sidebar is expanded', () => {
     const { container } = renderSidebar({ isCollapsed: false, activeSubmenu: settingsItem });
-    expect(container.querySelector('.absolute.left-16')).not.toBeInTheDocument();
+    expect(container.querySelector('[role="dialog"]')).not.toBeInTheDocument();
   });
 
   it('calls setActiveSubmenu(null) when Escape is pressed with flyout open', () => {
@@ -182,14 +182,14 @@ describe('Sidebar — collapsed + activeSubmenu', () => {
 
   it('flyout has role="dialog" when active and is not aria-hidden', () => {
     const { container } = renderSidebar({ activeSubmenu: settingsItem });
-    const flyout = container.querySelector('.absolute.left-16');
+    const flyout = container.querySelector('[role="dialog"]');
     expect(flyout).toHaveAttribute('role', 'dialog');
     expect(flyout).not.toHaveAttribute('aria-hidden');
   });
 
   it('flyout is aria-hidden when activeSubmenu is null (prevents broken aria-labelledby reference)', () => {
     const { container } = renderSidebar({ activeSubmenu: null });
-    const flyout = container.querySelector('.absolute.left-16');
+    const flyout = container.querySelector('[role="dialog"]');
     expect(flyout).toHaveAttribute('aria-hidden', 'true');
   });
 
@@ -204,7 +204,7 @@ describe('Sidebar — collapsed + activeSubmenu', () => {
 
   it('expanded mode renders inline submenu panel without flyout (AC #3)', () => {
     const { container } = renderSidebar({ isCollapsed: false, activeSubmenu: settingsItem });
-    expect(container.querySelector('.absolute.left-16')).not.toBeInTheDocument();
+    expect(container.querySelector('[role="dialog"]')).not.toBeInTheDocument();
     expect(screen.getByText('General')).toBeInTheDocument();
     expect(screen.getByText('Security')).toBeInTheDocument();
   });

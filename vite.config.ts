@@ -1,8 +1,44 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { copyFile, mkdir } from 'node:fs/promises';
+import { createReadStream, existsSync } from 'node:fs';
+import type { Plugin } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import { execSync } from 'node:child_process';
+
+// Keep the single-file Opus encoder worker on the same origin in dev and build.
+// The worker bundles its WASM payload and needs no COOP/COEP headers.
+const OPUS_RECORDER_DIR = path.resolve(__dirname, 'node_modules/opus-recorder/dist');
+const OPUS_RECORDER_FILES = ['encoderWorker.min.js'];
+
+function opusRecorderPlugin(): Plugin {
+  return {
+    name: 'opus-recorder-self-host',
+    configureServer(server) {
+      server.middlewares.use('/opus-recorder', (req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+        const file = (req.url || '/').split('?', 1)[0].replace(/^\/+/, '');
+        if (!OPUS_RECORDER_FILES.includes(file)) return next();
+        const filePath = path.join(OPUS_RECORDER_DIR, file);
+        if (!existsSync(filePath)) return next();
+        res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+        res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+        createReadStream(filePath).pipe(res);
+      });
+    },
+    async writeBundle(options) {
+      const outDir = options.dir ?? path.resolve(__dirname, 'dist');
+      const dest = path.join(outDir, 'opus-recorder');
+      await mkdir(dest, { recursive: true });
+      await Promise.all(
+        OPUS_RECORDER_FILES.map(file =>
+          copyFile(path.join(OPUS_RECORDER_DIR, file), path.join(dest, file)),
+        ),
+      );
+    },
+  };
+}
 
 // Resolution order: APP_VERSION env (CI/release) → `git describe` → 'dev'.
 // Env wins because the release pipeline knows the canonical tag better than
@@ -26,6 +62,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    opusRecorderPlugin(),
   ],
   build: {
     // Reduce chunking to minimize requests via ngrok

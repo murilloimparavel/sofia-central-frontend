@@ -50,6 +50,7 @@ const servesId = (markdown: string, id: string) => {
 const EOL_NOTICE_SHAPES = [
   /^N\/A$/,
   /^No sooner than \d{1,2}\/\d{1,2}\/\d{4}$/,
+  /^\w+ \d{1,2}, \d{4}(?: \(\w+ \d{1,2}, \d{4} in AWS GovCloud \(US\)\))?$/,
   /^Legacy: \w+ \d{1,2}, \d{4}$/,
 ];
 
@@ -108,15 +109,18 @@ describe('bedrock axis lifecycle', () => {
     expect(missing).toEqual([]);
   });
 
-  it('keeps every pinned id on an Active lifecycle', ctx => {
+  it('requires Active models unless explicitly labeled Legacy and still supported', ctx => {
     if (!docsReachable) return ctx.skip();
 
-    // A card that stopped carrying a lifecycle line is reported as such instead of
-    // passing on an absent value.
-    const notActive = Object.keys(MODEL_CARD_BY_ID)
-      .map(id => ({ id, lifecycle: cardErrors.get(id) ?? lifecycleOf(cards.get(id) ?? '') }))
-      .filter(({ lifecycle }) => lifecycle !== 'Active');
-    expect(notActive).toEqual([]);
+    for (const model of bedrockEntries) {
+      const card = cards.get(model.value) ?? '';
+      expect(lifecycleOf(card), model.value).toBe(model.lifecycle ?? 'Active');
+      if (model.lifecycle === 'Legacy') {
+        expect(model.label).toContain('Legacy');
+        const date = eolNoticeOf(card)?.split(' (')[0];
+        expect(Date.parse(`${date} UTC`), model.value).toBeGreaterThan(Date.now());
+      }
+    }
   });
 
   it('reads an EOL notice it still knows how to interpret', ctx => {
