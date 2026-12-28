@@ -401,7 +401,7 @@ const ChatSidebar = ({
       setIsLoadingMoreConversations(false);
       loadingMoreRef.current = false;
     }
-  }, [conversations, rememberScrollPosition]);
+  }, [conversations, rememberScrollPosition, switchingScope]);
 
   const handleLoadMoreClick = useCallback(async () => {
     if (loadingMoreRef.current || isLoadingMoreConversations || !hasNextPage) return;
