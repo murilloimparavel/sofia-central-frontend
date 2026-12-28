@@ -7,7 +7,7 @@ import type { ConversationFilter } from '@/types/chat/api';
 vi.mock('@/hooks/useLanguage', () => ({
   useLanguage: () => ({
     t: (key: string, fallback: string) => {
-      if (key === 'chatSidebar.scopeTabs.mine') return 'Chats';
+      if (key === 'chatSidebar.scopeTabs.mine') return 'Chat';
       if (key === 'chatSidebar.scopeTabs.unassigned') return 'Fila';
       if (key === 'chatSidebar.scopeTabs.urgent') return 'Urgente';
       if (key === 'chatSidebar.scopeTabs.bot') return 'Robô';
@@ -27,7 +27,7 @@ describe('ConversationScopeTabs', () => {
 
     const tabs = screen.getAllByRole('tab');
     expect(tabs).toHaveLength(4);
-    expect(tabs[0]).toHaveTextContent('Chats');
+    expect(tabs[0]).toHaveTextContent('Chat');
     expect(tabs[1]).toHaveTextContent('Fila');
     expect(tabs[2]).toHaveTextContent('Robô');
     expect(tabs[3]).toHaveTextContent('Todas');

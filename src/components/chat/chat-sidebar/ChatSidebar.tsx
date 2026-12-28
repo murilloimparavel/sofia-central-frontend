@@ -37,7 +37,6 @@ import {
   Trash2,
   X,
   Archive,
-  ArrowLeft,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useChatConversations, useChatFilters } from '@/contexts/chat/ChatContext';
@@ -50,6 +49,7 @@ import { NoConversations } from '../empty-states';
 import ConversationsFilterPopover from '../filters/ConversationsFilterPopover';
 import ConversationSegments from './ConversationSegments';
 import ConversationScopeTabs from './ConversationScopeTabs';
+import { getActiveConversationScope } from './conversationSegmentsHelpers';
 import { ConversationList } from './ConversationList';
 import GlobalSearchPanel from '../search/GlobalSearchPanel';
 import { BaseFilter } from '@/types/core';
@@ -183,7 +183,11 @@ const ChatSidebar = ({
   const [conversationFilters, setConversationFilters] = useState<BaseFilter[]>([]);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [isLoadingMoreConversations, setIsLoadingMoreConversations] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  const pendingScope = filters.state.pendingFilters
+    ? getActiveConversationScope(filters.state.pendingFilters)
+    : null;
+  const switchingScope = pendingScope !== null &&
+    pendingScope !== getActiveConversationScope(filters.state.activeFilters);
   // Modo de seleção em lote: default OFF (lista limpa, sem checkbox). O botão
   // "Selecionar" liga; "Concluir" desliga. Só nesse modo os checkboxes aparecem
   // e o click na row alterna seleção (em vez de abrir a conversa).
@@ -199,7 +203,6 @@ const ChatSidebar = ({
     isVisible: mobileView === 'list',
     resetKey: JSON.stringify({
       filters: filters.state.activeFilters,
-      showArchived,
       searchInput,
     }),
   });
@@ -211,11 +214,6 @@ const ChatSidebar = ({
     },
     [captureBeforeSelection, onConversationSelect],
   );
-
-  useEffect(() => {
-    onClearSelection();
-    setSelectionMode(false);
-  }, [showArchived, onClearSelection]);
 
   // 🎯 SYNC: activeFilters (global) -> estado local do popover avançado.
   // Exclui só CHIP_ONLY_FILTER_KEYS (unread/is_group): esses não têm seção no
@@ -370,7 +368,7 @@ const ChatSidebar = ({
     if (now - lastScrollTimeRef.current < 150) return;
 
     const container = sidebarScrollRef.current;
-    if (!container || loadingMoreRef.current) return;
+    if (switchingScope || !container || loadingMoreRef.current) return;
 
     const pagination = conversations.state.conversationsPagination;
     if (!pagination) return;
@@ -420,10 +418,6 @@ const ChatSidebar = ({
 
   const visibleConversations = useMemo(() => {
     const filtered = conversations.state.conversations.filter(conversation => {
-      const isArchived = Boolean(conversation.custom_attributes?.archived);
-      if (showArchived ? !isArchived : isArchived) {
-        return false;
-      }
       return doesConversationMatchFilters(
         conversation,
         filters.state.activeFilters,
@@ -459,7 +453,7 @@ const ChatSidebar = ({
       // quando last_activity_at empata.
       return String(b.id).localeCompare(String(a.id));
     });
-  }, [conversations.state.conversations, showArchived, filters.state.activeFilters, currentUser?.id]);
+  }, [conversations.state.conversations, filters.state.activeFilters, currentUser?.id]);
 
   // Conversas selecionadas (map display_id -> conversa) para as ações em lote.
   const selectedConversations = useMemo(
@@ -501,9 +495,10 @@ const ChatSidebar = ({
       action: (conv: Conversation) => Promise<unknown>,
       revert?: (item: BulkSnapshot) => Promise<unknown>,
       successKey: string = 'chatSidebar.bulkApplied',
+      targets = selectedConversations,
     ) => {
-      if (selectedConversations.length === 0) return;
-      const convs = selectedConversations.slice();
+      if (targets.length === 0) return;
+      const convs = targets.slice();
       // Snapshot dos primitivos que o undo precisa, antes do store mutar as rows.
       const items: BulkSnapshot[] = convs.map(c => ({
         id: c.id,
@@ -603,15 +598,12 @@ const ChatSidebar = ({
         </div>
 
         <ConversationScopeTabs
-          activeFilters={filters.state.activeFilters}
+          activeFilters={filters.state.pendingFilters ?? filters.state.activeFilters}
           onSelectScope={handleApplyFilters}
-          disabled={filters.state.isApplyingFilters}
+          pendingScope={pendingScope}
         />
 
-        {/* Chips de segmento (Abertas/Pendentes/Concluídas/Agente/Grupos) — SÓ
-            aparecem com a busca focada (spec do protótipo: "filtros rápidos
-            ao focar a busca"), não fixos abaixo da aba Ativas. */}
-        {!showArchived && !selectionMode && isSearchPanelOpen && (
+        {!selectionMode && isSearchPanelOpen && (
           <ConversationSegments
             activeFilters={filters.state.activeFilters}
             onSelectSegment={handleApplyFilters}
@@ -619,56 +611,11 @@ const ChatSidebar = ({
           />
         )}
 
-        {/* Linha "Ativas"/"Arquivadas" — navegação de nível superior (não
-            filtro de status). "Ativas": texto+sublinhado verde-claro quando
-            ativa, com seta "←" quando dentro de Arquivadas (voltar). O ícone
-            de caixa (Arquivadas) fica na MESMA linha, à direita, sem label —
-            só tooltip. Espelha exatamente o protótipo (não é um segmented
-            control nem duas seções empilhadas). */}
-        {!selectionMode && (
-          <div className="flex items-center justify-between border-b pb-0">
-            <button
-              type="button"
-              onClick={() => {
-                if (!showArchived) return;
-                setShowArchived(false);
-                void filters.applyFilters(
-                  filters.state.activeFilters,
-                  (c, p, q) => conversations.setConversations(c, p, q),
-                  () => {},
-                );
-              }}
-              className={`flex items-center gap-1.5 pb-2.5 text-sm cursor-pointer ${
-                !showArchived
-                  ? 'font-semibold text-foreground border-b-2 border-primary'
-                  : 'font-medium text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {showArchived && <ArrowLeft className="h-3.5 w-3.5" />}
-              {t('chatSidebar.view.active', 'Ativas')}
-            </button>
-            {!showArchived && (
-              <button
-                type="button"
-                title={t('chatSidebar.view.archived')}
-                aria-label={t('chatSidebar.view.archived')}
-                onClick={() => {
-                  setShowArchived(true);
-                  void conversations.loadConversations({ status: 'all', archived: true, per_page: 100 });
-                }}
-                className="flex items-center pb-2.5 text-muted-foreground hover:text-primary cursor-pointer"
-              >
-                <Archive className="h-[22px] w-[22px]" strokeWidth={2} />
-              </button>
-            )}
-          </div>
-        )}
-
         {/* Contagem + Filtros — sem botão "Selecionar" (entra em modo seleção
             via clique-direito → "Selecionar Conversa", ver context menu). */}
         {!selectionMode && (
           <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">
+            <span className={`text-sm text-muted-foreground${switchingScope ? ' invisible' : ''}`}>
               {(conversations.state.conversationsPagination?.total || visibleConversations.length)}{' '}
               {(conversations.state.conversationsPagination?.total || visibleConversations.length) === 1
                 ? t('chatSidebar.conversation')
@@ -764,18 +711,25 @@ const ChatSidebar = ({
                   </DropdownMenuItem>
                 </>
               )}
-              {showArchived ? (
+              {selectedConversations.some(c => c.custom_attributes?.archived) && (
                 <DropdownMenuItem
                   className="cursor-pointer"
-                  onClick={() => void runBulk(c => conversations.unarchiveConversation(c.id, undefined, { silent: true }))}
+                  onClick={() => void runBulk(
+                    c => conversations.unarchiveConversation(c.id, undefined, { silent: true }),
+                    undefined, undefined, selectedConversations.filter(c => c.custom_attributes?.archived),
+                  )}
                 >
                   <Archive className="h-4 w-4 mr-2" />
                   {t('chatHeader.actions.unarchiveConversation')}
                 </DropdownMenuItem>
-              ) : (
+              )}
+              {selectedConversations.some(c => !c.custom_attributes?.archived) && (
                 <DropdownMenuItem
                   className="cursor-pointer"
-                  onClick={() => void runBulk(c => conversations.archiveConversation(c.id, undefined, { silent: true }))}
+                  onClick={() => void runBulk(
+                    c => conversations.archiveConversation(c.id, undefined, { silent: true }),
+                    undefined, undefined, selectedConversations.filter(c => !c.custom_attributes?.archived),
+                  )}
                 >
                   <Archive className="h-4 w-4 mr-2" />
                   {t('chatHeader.actions.archiveConversation')}
@@ -835,8 +789,9 @@ const ChatSidebar = ({
         className="flex-1 overflow-y-auto"
         onScroll={handleSidebarScroll}
         data-tour="chat-conversations-list"
+        aria-busy={switchingScope}
       >
-        {!conversations ? (
+        {!conversations || switchingScope ? (
           <ConversationSkeleton count={8} />
         ) : (conversations.state.conversationsLoading && visibleConversations.length === 0) ||
           (filters.state.isApplyingFilters && visibleConversations.length === 0) ? (
@@ -866,14 +821,10 @@ const ChatSidebar = ({
               <div className="py-8">
                 <div className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                 <h3 className="text-lg font-semibold mb-2">
-                  {showArchived
-                    ? t('chatSidebar.emptyArchived.title')
-                    : t('chatSidebar.empty.title')}
+                  {t('chatSidebar.empty.title')}
                 </h3>
                 <p className="text-muted-foreground mb-4">
-                  {showArchived
-                    ? t('chatSidebar.emptyArchived.description')
-                    : t('chatSidebar.empty.description')}
+                  {t('chatSidebar.empty.description')}
                 </p>
               </div>
             )}
@@ -886,7 +837,7 @@ const ChatSidebar = ({
               selectedConversationIds={selectedConversationIds}
               selectionMode={selectionMode}
               isLoadingMore={isLoadingMoreConversations}
-              hasNextPage={hasNextPage && !showArchived}
+              hasNextPage={hasNextPage}
               unreadCount={conversations.getUnreadCount}
               onSelect={handleConversationCardSelect}
               onPrefetchIntent={onPrefetchIntent}

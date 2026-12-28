@@ -357,7 +357,7 @@
   },
   "chatSidebar": {
     "scopeTabs": {
-      "mine": "Chats",
+      "mine": "Chat",
       "unassigned": "Fila",
       "urgent": "Urgente",
       "bot": "Robô",
