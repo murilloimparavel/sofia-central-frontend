@@ -2,6 +2,8 @@ import React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FiltersProvider, useFilters } from './FiltersContext';
+import { CONVERSATION_SCOPE_PRESETS } from '@/components/chat/chat-sidebar/conversationSegmentsHelpers';
+import { convertBaseFiltersToConversationFilters } from '@/utils/chat/filterAdapters';
 import { chatService } from '@/services/chat/chatService';
 import type { ConversationFilter } from '@/types/chat/api';
 import { useAuthStore } from '@/store/authStore';
@@ -70,6 +72,8 @@ describe('FiltersProvider request ordering', () => {
       resolvedRequest = filters.applyFilters([statusFilter('resolved')], onResolved, vi.fn());
     });
 
+    expect(vi.mocked(chatService.getConversations).mock.calls[0][1]?.aborted).toBe(true);
+    expect(filters.state.pendingFilters).toEqual([statusFilter('resolved')]);
     await act(async () => {
       resolveResolved({ data: [{ id: 'resolved-1' }], meta: { page: 1, page_size: 20, total: 1 } });
       await resolvedRequest;
@@ -83,6 +87,62 @@ describe('FiltersProvider request ordering', () => {
     expect(onResolved).toHaveBeenCalledOnce();
     expect(filters.state.activeFilters).toEqual([statusFilter('resolved')]);
     expect(filters.state.isApplyingFilters).toBe(false);
+  });
+
+  it('cancels the replaced read on a cache hit and restores the last good scope on failure', async () => {
+    let filters!: ReturnType<typeof useFilters>;
+    function Probe() {
+      filters = useFilters();
+      return null;
+    }
+    render(<FiltersProvider><Probe /></FiltersProvider>);
+    const onSuccess = vi.fn();
+    const onError = vi.fn();
+    const open = [statusFilter('open')];
+    const pending = [statusFilter('pending')];
+    vi.mocked(chatService.getConversations)
+      .mockResolvedValueOnce({ data: [{ id: 'saved' }], meta: { page: 1, total: 1 } } as never)
+      .mockImplementationOnce((_, signal) => new Promise((_, reject) => {
+        signal?.addEventListener('abort', () => reject(new Error('cancelled')), { once: true });
+      }))
+      .mockRejectedValueOnce(new Error('offline'));
+    await act(async () => { await filters.applyFilters(open, onSuccess, onError); });
+    let slow!: Promise<void>;
+    await act(async () => { slow = filters.applyFilters(pending, onSuccess, onError); });
+    expect(filters.state.pendingFilters).toEqual(pending);
+    await act(async () => {
+      await filters.applyFilters(open, onSuccess, onError);
+      await slow;
+    });
+    expect(chatService.getConversations).toHaveBeenCalledTimes(2);
+    expect(onSuccess).toHaveBeenCalledTimes(2);
+    expect(onError).not.toHaveBeenCalled();
+    await act(async () => { await filters.applyFilters(pending, onSuccess, onError); });
+    expect(onError).toHaveBeenCalledWith('offline');
+    expect(filters.state.pendingFilters).toBeUndefined();
+    expect(filters.state.activeFilters).toEqual(open);
+    expect(filters.state.isApplyingFilters).toBe(false);
+  });
+
+  it('reuses the default list for Todas but keeps Fila and Chat independent', async () => {
+    vi.mocked(chatService.getConversations).mockImplementation(async params => ({
+      data: [{ id: params?.assignee_type ?? 'all' }],
+      meta: { page: 1, page_size: 20, total: 1 },
+    } as never));
+    let filters!: ReturnType<typeof useFilters>;
+    function Probe() {
+      filters = useFilters();
+      return null;
+    }
+    render(<FiltersProvider><Probe /></FiltersProvider>);
+    const onSuccess = vi.fn();
+    await act(async () => { await filters.applyFilters([statusFilter('all')], onSuccess, vi.fn()); });
+    for (const scope of ['unassigned', 'all', 'mine', 'all'] as const) {
+      const preset = convertBaseFiltersToConversationFilters(CONVERSATION_SCOPE_PRESETS[scope]);
+      await act(async () => { await filters.applyFilters(preset, onSuccess, vi.fn()); });
+    }
+    expect(onSuccess.mock.calls.map(([rows]) => rows[0].id)).toEqual(['all', 'unassigned', 'all', 'me', 'all']);
+    expect(chatService.getConversations).toHaveBeenCalledTimes(3);
   });
 
   it('uses a fresh exact-filter snapshot with one reconciliation and no second GET', async () => {

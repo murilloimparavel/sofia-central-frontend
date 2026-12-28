@@ -12,16 +12,17 @@ interface Props {
   activeFilters: ConversationFilter[];
   onSelectScope: (filters: BaseFilter[]) => void;
   disabled?: boolean;
+  pendingScope?: ConversationScopeId | null;
 }
 
 const TABS: Array<{ id: ConversationScopeId; icon: typeof MessageCircle; label: string }> = [
-  { id: 'mine', icon: MessageCircle, label: 'Chats' },
+  { id: 'mine', icon: MessageCircle, label: 'Chat' },
   { id: 'unassigned', icon: Inbox, label: 'Fila' },
   { id: 'bot', icon: Bot, label: 'Robô' },
   { id: 'all', icon: Users, label: 'Todas' },
 ];
 
-export default function ConversationScopeTabs({ activeFilters, onSelectScope, disabled = false }: Props) {
+export default function ConversationScopeTabs({ activeFilters, onSelectScope, pendingScope, disabled = false }: Props) {
   const { t } = useLanguage('chat');
   const active = getActiveConversationScope(activeFilters);
 
@@ -33,7 +34,8 @@ export default function ConversationScopeTabs({ activeFilters, onSelectScope, di
           type="button"
           role="tab"
           aria-selected={active === id}
-          disabled={disabled}
+          aria-busy={pendingScope === id}
+          disabled={disabled || pendingScope === id}
           onClick={() => onSelectScope(CONVERSATION_SCOPE_PRESETS[id])}
           className={`flex min-h-10 min-w-[70px] flex-1 items-center justify-center gap-1 rounded-lg px-1.5 text-xs sm:text-sm font-medium transition-colors ${
             active === id

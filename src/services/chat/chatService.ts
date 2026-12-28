@@ -22,9 +22,10 @@ import { extractData } from '@/utils/apiHelpers';
 class ChatService {
   // ===== CONVERSATIONS =====
 
-  async getConversations(params?: ConversationListParams): Promise<ConversationsListResponse> {
+  async getConversations(params?: ConversationListParams, signal?: AbortSignal): Promise<ConversationsListResponse> {
     return withRetry(async () => {
       const response = await api.get('/conversations', {
+        signal,
         params: {
           page: params?.page ?? 1,
           per_page: params?.per_page ?? params?.page_size ?? params?.pageSize ?? DEFAULT_PAGE_SIZE,
@@ -35,8 +36,8 @@ class ChatService {
     });
   }
 
-  async filterConversations(filterRequest: FilterRequest): Promise<ConversationsListResponse> {
-    const response = await api.post('/conversations/filter', filterRequest);
+  async filterConversations(filterRequest: FilterRequest, signal?: AbortSignal): Promise<ConversationsListResponse> {
+    const response = await api.post('/conversations/filter', filterRequest, { signal });
     return response.data;
   }
 

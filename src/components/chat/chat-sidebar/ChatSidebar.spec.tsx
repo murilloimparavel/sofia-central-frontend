@@ -2,6 +2,7 @@ import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import ChatSidebar from './ChatSidebar';
+import { CONVERSATION_SCOPE_PRESETS } from './conversationSegmentsHelpers';
 import type { ConversationFilter } from '@/types/chat/api';
 import { convertBaseFiltersToConversationFilters } from '@/utils/chat/filterAdapters';
 import { convertFiltersToApiFormat, shouldUseAdvancedFilters } from '@/utils/chat/filterConverters';
@@ -172,7 +173,41 @@ beforeEach(() => {
 });
 
 describe('ChatSidebar scope navigation', () => {
-  it('renders all four scope tabs: Chats, Fila, Robô, and Todas', () => {
+  it('keeps archived and active conversations together without another archive request', () => {
+    overrideContext = makeMockContext();
+    overrideContext.conversations.state.conversations = [
+      makeConversation('1'),
+      Object.assign(makeConversation('2'), { custom_attributes: { archived: true } }),
+    ];
+    render(<ChatSidebar {...defaultProps} />);
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.queryByRole('button', { name: /chatSidebar.view/ })).toBeNull();
+    expect(document.querySelectorAll('[data-conversation-card]')).toHaveLength(2);
+    expect(screen.getByLabelText('chatSidebar.view.archived')).toBeInTheDocument();
+    expect(overrideContext.conversations.loadConversations).not.toHaveBeenCalled();
+  });
+
+  it('accepts Chat immediately while Todas is still loading over Fila', () => {
+    overrideContext = makeMockContext();
+    Object.assign(overrideContext.filters.state, {
+      activeFilters: convertBaseFiltersToConversationFilters(CONVERSATION_SCOPE_PRESETS.unassigned),
+      pendingFilters: convertBaseFiltersToConversationFilters(CONVERSATION_SCOPE_PRESETS.all),
+      isApplyingFilters: true,
+    });
+    render(<ChatSidebar {...defaultProps} />);
+    const all = screen.getByRole('tab', { name: /scopeTabs.all/ });
+    const chat = screen.getByRole('tab', { name: /scopeTabs.mine/ });
+    expect(all).toHaveAttribute('aria-selected', 'true');
+    expect(all).toHaveAttribute('aria-busy', 'true');
+    expect(all).toBeDisabled();
+    expect(screen.getByTestId('skeleton')).toBeInTheDocument();
+    expect(document.querySelector('[data-conversation-card]')).toBeNull();
+    expect(chat).toBeEnabled();
+    fireEvent.click(chat);
+    expect(defaultProps.onFilterApply).toHaveBeenCalledWith(CONVERSATION_SCOPE_PRESETS.mine);
+  });
+
+  it('renders all four scope tabs: Chat, Fila, Robô, and Todas', () => {
     render(<ChatSidebar {...defaultProps} />);
     expect(screen.getByRole('tab', { name: /mine/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /unassigned/i })).toBeInTheDocument();

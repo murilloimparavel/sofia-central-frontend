@@ -930,7 +930,11 @@ const Chat = () => {
   // Message events can render Chat while the sidebar's inputs have not changed.
   // Keep action identities stable so only affected conversation cards render.
   const sidebarSelect = useEventCallback(handleConversationSelect);
-  const sidebarApplyFilters = useEventCallback(handleApplyFilters);
+  const sidebarApplyFilters = useEventCallback((next: BaseFilter[]) => {
+    // FiltersProvider reports errors and restores the previous tab. The click
+    // handler has no async caller to handle the rejection used by initial load.
+    void handleApplyFilters(next).catch(() => undefined);
+  });
   const sidebarClearFilters = useEventCallback(handleClearFilters);
   const sidebarPin = useEventCallback(handlePinConversation);
   const sidebarUnpin = useEventCallback(handleUnpinConversation);

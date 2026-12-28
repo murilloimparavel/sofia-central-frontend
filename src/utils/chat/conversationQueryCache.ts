@@ -36,9 +36,17 @@ const recordEvent = (event: JournalInput) => {
   }
 };
 
+// The default landing view sends only status=all. The Todas tab also sends
+// assignee_type=all, which the finder treats as an unrestricted assignee.
+// Keep every other filter, page, sort order and account boundary distinct.
+const canonicalList = (query: ConversationsQuery): ConversationsQuery =>
+  query.kind === 'list' && query.params.status === 'all' && query.params.assignee_type === 'all'
+    ? { kind: 'list', params: { ...query.params, assignee_type: undefined } }
+    : query;
+
 // Ordena apenas as chaves de objetos. A ordem dos filtros e dos valores em
 // arrays faz parte da consulta enviada ao backend e deve ser preservada.
-const serializeQuery = (query: ConversationsQuery): string => JSON.stringify(query, (_key, value) => {
+const serializeQuery = (query: ConversationsQuery): string => JSON.stringify(canonicalList(query), (_key, value) => {
   if (!value || Array.isArray(value) || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
 });

@@ -27,13 +27,14 @@ interface FiltersState {
   quickFilterTab: QuickFilterTab;
   searchTerm: string;
   isApplyingFilters: boolean;
+  pendingFilters?: ConversationFilter[];
 }
 
 type FiltersAction =
   | { type: 'SET_ACTIVE_FILTERS'; payload: ConversationFilter[] }
   | { type: 'SET_QUICK_FILTER_TAB'; payload: QuickFilterTab }
   | { type: 'SET_SEARCH_TERM'; payload: string }
-  | { type: 'SET_APPLYING_FILTERS'; payload: boolean };
+  | { type: 'SET_APPLYING_FILTERS'; payload: boolean; pendingFilters?: ConversationFilter[] };
 
 // 🎯 FILTRO PADRÃO = "All": todos os status (status=all). EXPLÍCITO (nunca [])
 // para o matcher de realtime fazer match-all sem vazar; status é navegação
@@ -76,6 +77,7 @@ function filtersReducer(state: FiltersState, action: FiltersAction): FiltersStat
       return {
         ...state,
         isApplyingFilters: action.payload,
+        pendingFilters: action.pendingFilters,
       };
 
     default:
@@ -114,6 +116,7 @@ export function FiltersProvider({ children }: { children: React.ReactNode }) {
   const accountId = useAppDataStore(store => store.account?.id);
   const [state, dispatch] = useReducer(filtersReducer, initialState);
   const latestRequestRef = useRef(0);
+  const activeRead = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -121,6 +124,7 @@ export function FiltersProvider({ children }: { children: React.ReactNode }) {
     return () => {
       mountedRef.current = false;
       latestRequestRef.current += 1;
+      activeRead.current?.abort();
     };
   }, []);
 
@@ -131,7 +135,11 @@ export function FiltersProvider({ children }: { children: React.ReactNode }) {
     query: ConversationsQuery,
     requestId: number,
     onSuccess: (conversations: Conversation[], pagination: PaginationMeta, query: ConversationsQuery) => void,
+    pendingFilters?: ConversationFilter[],
   ): Promise<boolean> => {
+    // Cancel the superseded read even when the next tab is already cached.
+    activeRead.current?.abort();
+    activeRead.current = null;
     if (useAuthStore.getState().currentUser?.id !== userId) return false;
     // Na abertura, a conta pode chegar enquanto a lista já carrega. Adoção é
     // permitida apenas de conta ausente para definida; troca de conta/sessão
@@ -149,7 +157,9 @@ export function FiltersProvider({ children }: { children: React.ReactNode }) {
       return true;
     }
 
-    dispatch({ type: 'SET_APPLYING_FILTERS', payload: true });
+    const controller = new AbortController();
+    activeRead.current = controller;
+    dispatch({ type: 'SET_APPLYING_FILTERS', payload: true, pendingFilters });
     const canContinue = () => {
       const liveAccountId = useAppDataStore.getState().account?.id;
       return mountedRef.current && requestId === latestRequestRef.current &&
@@ -158,8 +168,8 @@ export function FiltersProvider({ children }: { children: React.ReactNode }) {
           (requestAccountId == null && liveAccountId != null));
     };
     const fetchQuery = () => query.kind === 'filter'
-      ? chatService.filterConversations(query.request)
-      : chatService.getConversations(query.params);
+      ? chatService.filterConversations(query.request, controller.signal)
+      : chatService.getConversations(query.params, controller.signal);
     // Uma consulta em voo recebe um journal limitado dos eventos posteriores.
     // If a response cannot be reconciled safely, wait for realtime activity
     // to settle and retry within a bounded window. Never apply or cache stale data.
@@ -227,7 +237,7 @@ export function FiltersProvider({ children }: { children: React.ReactNode }) {
           : shouldUseAdvancedFilters(filters)
             ? { kind: 'filter', request: convertFiltersToApiFormat(filters) }
             : { kind: 'list', params: convertFiltersToUrlParams(filters) };
-        if (await resolveQuery(query, requestId, onSuccess)) {
+        if (await resolveQuery(query, requestId, onSuccess, filters) && requestId === latestRequestRef.current) {
           dispatch({ type: 'SET_ACTIVE_FILTERS', payload: filters });
         }
       } catch (error) {

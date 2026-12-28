@@ -151,6 +151,9 @@ const ConversationCardComponent: React.FC<ConversationCardProps> = ({
               <p className="font-medium truncate">
                 {conversation.contact?.name || t('chatSidebar.contactNoName')}
               </p>
+              {isArchived && (
+                <Archive aria-label={t('chatSidebar.view.archived')} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              )}
               {isPinned && <Pin className="h-3.5 w-3.5 text-primary flex-shrink-0" />}
               {conversation.additional_attributes?.conversation_type === 'post' && (
                 <Badge
