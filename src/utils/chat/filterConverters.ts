@@ -105,6 +105,7 @@ export const convertFiltersToUrlParams = (
     switch (attribute_key) {
       case 'status':
         if (values.length === 1) {
+          if (filter.activityOrder === 'asc') params.sort_by = 'last_activity_at_asc';
           params.status = values[0] as ConversationListParams['status'];
         }
         break;

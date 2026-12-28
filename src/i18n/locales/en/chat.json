@@ -356,6 +356,9 @@
     "closeContactPanel": "Close contact details"
   },
   "chatSidebar": {
+    "activityOrder": "Sort by last activity",
+    "newest": "Newest first",
+    "oldest": "Oldest first",
     "scopeTabs": {
       "mine": "My Chats",
       "unassigned": "Queue",

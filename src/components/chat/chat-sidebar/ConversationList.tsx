@@ -16,6 +16,7 @@ interface ConversationListProps {
   onCancelPrefetchIntent?: (conversationId: string) => void;
   onToggleSelect: (displayId: string) => void;
   onStartSelection: (displayId: string) => void;
+  onMarkUnread?: (id: string) => void;
   onPin: (conversation: Conversation) => void;
   onUnpin: (conversation: Conversation) => void;
   onArchive: (conversation: Conversation) => void;
@@ -38,6 +39,7 @@ export function ConversationList({
   onCancelPrefetchIntent,
   onToggleSelect,
   onStartSelection,
+  onMarkUnread,
   onPin,
   onUnpin,
   onArchive,
@@ -69,6 +71,7 @@ export function ConversationList({
             onCancelPrefetchIntent={onCancelPrefetchIntent}
             onToggleSelect={onToggleSelect}
             onStartSelection={onStartSelection}
+            onMarkUnread={onMarkUnread}
             onPin={onPin}
             onUnpin={onUnpin}
             onArchive={onArchive}

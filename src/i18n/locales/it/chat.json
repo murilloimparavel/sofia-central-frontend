@@ -350,6 +350,9 @@
     "closeContactPanel": "Chiudi dettagli contatto"
   },
   "chatSidebar": {
+    "activityOrder": "Ordina per ultima attività",
+    "newest": "Più recenti",
+    "oldest": "Più vecchie",
     "segments": {
       "ariaLabel": "Viste delle conversazioni",
       "open": "Aperte",

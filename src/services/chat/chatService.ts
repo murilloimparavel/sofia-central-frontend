@@ -23,12 +23,15 @@ class ChatService {
   // ===== CONVERSATIONS =====
 
   async getConversations(params?: ConversationListParams, signal?: AbortSignal): Promise<ConversationsListResponse> {
+    const allScope = params?.status === 'all' &&
+      (!params.assignee_type || params.assignee_type === 'all') &&
+      Object.keys(params).every(key => ['status', 'assignee_type', 'sort_by', 'page'].includes(key));
     return withRetry(async () => {
       const response = await api.get('/conversations', {
         signal,
         params: {
           page: params?.page ?? 1,
-          per_page: params?.per_page ?? params?.page_size ?? params?.pageSize ?? DEFAULT_PAGE_SIZE,
+          per_page: params?.per_page ?? params?.page_size ?? params?.pageSize ?? (allScope ? 10 : DEFAULT_PAGE_SIZE),
           ...params,
         },
       });

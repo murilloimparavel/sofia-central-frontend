@@ -163,3 +163,27 @@ describe('ConversationCard component', () => {
     expect(onToggleSelect).toHaveBeenCalledWith('123');
   });
 });
+
+it('marks a read conversation unread from the context menu without selecting it', async () => {
+  const props = {
+      isSelected: false,
+      isBulkSelected: false,
+      selectionMode: false,
+      unreadCount: 0,
+      onSelect: vi.fn(),
+      onToggleSelect: vi.fn(),
+      onStartSelection: vi.fn(),
+      onPin: vi.fn(),
+      onUnpin: vi.fn(),
+      onArchive: vi.fn(),
+      onUnarchive: vi.fn(),
+      onDelete: vi.fn(),
+      t: (key: string) => key,
+    };
+  const unread = vi.fn();
+  render(<ConversationCard {...props} conversation={mockConversation} onMarkUnread={unread} />);
+  fireEvent.contextMenu(screen.getByText('Cliente Teste'));
+  fireEvent.click(await screen.findByText('chatHeader.actions.markAsUnread'));
+  expect(unread).toHaveBeenCalledWith(String(mockConversation.id));
+  expect(props.onSelect).not.toHaveBeenCalled();
+});

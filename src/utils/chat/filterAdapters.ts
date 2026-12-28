@@ -8,6 +8,7 @@ export function convertBaseFiltersToConversationFilters(
   baseFilters: BaseFilter[],
 ): ConversationFilter[] {
   return baseFilters.map(filter => ({
+    ...(filter.activityOrder && { activityOrder: filter.activityOrder }),
     attribute_key: filter.attributeKey,
     filter_operator: filter.filterOperator as any,
     values: Array.isArray(filter.values) ? filter.values : [filter.values],

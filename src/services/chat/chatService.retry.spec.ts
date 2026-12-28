@@ -19,3 +19,14 @@ describe('chatService.retryMessage', () => {
     expect(postMock).toHaveBeenCalledWith('/conversations/conversation-1/messages/message-1/retry');
   });
 });
+
+it('keeps the same small page and activity order across Todas requests', async () => {
+  vi.mocked(api.get).mockResolvedValue({ data: [] });
+  for (const page of [1, 2]) {
+    const params = { page, status: 'all', assignee_type: 'all', sort_by: 'last_activity_at_asc' } as const;
+    await chatService.getConversations(params);
+    expect(api.get).toHaveBeenLastCalledWith('/conversations', expect.objectContaining({
+      params: { ...params, per_page: 10 },
+    }));
+  }
+});

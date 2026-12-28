@@ -7,7 +7,7 @@ import {
   ContextMenuContent,
   ContextMenuItem,
 } from '@evoapi/design-system/context-menu';
-import { Check, Pin, Archive, Trash2, FileText, User as UserIcon } from 'lucide-react';
+import { Check, Mail, Pin, Archive, Trash2, FileText, User as UserIcon } from 'lucide-react';
 import ContactAvatar from '../contact/ContactAvatar';
 import ConversationBadges from '../conversation/ConversationBadges';
 import { UnreadBadge } from '@/components/shared';
@@ -32,6 +32,7 @@ export interface ConversationCardProps {
   onCancelPrefetchIntent?: (conversationId: string) => void;
   onToggleSelect: (displayId: string) => void;
   onStartSelection: (displayId: string) => void;
+  onMarkUnread?: (id: string) => void;
   onPin: (conversation: Conversation) => void;
   onUnpin: (conversation: Conversation) => void;
   onArchive: (conversation: Conversation) => void;
@@ -75,6 +76,7 @@ const ConversationCardComponent: React.FC<ConversationCardProps> = ({
   onCancelPrefetchIntent,
   onToggleSelect,
   onStartSelection,
+  onMarkUnread,
   onPin,
   onUnpin,
   onArchive,
@@ -218,6 +220,18 @@ const ConversationCardComponent: React.FC<ConversationCardProps> = ({
     <ContextMenu key={conversation.id}>
       <ContextMenuTrigger asChild>{cardContent}</ContextMenuTrigger>
       <ContextMenuContent className="w-56">
+        {onMarkUnread && !unreadCount && (
+          <ContextMenuItem
+            onSelect={event => {
+              event.stopPropagation();
+              onMarkUnread(String(conversation.id));
+            }}
+            className="flex items-center gap-2"
+          >
+            <Mail className="h-4 w-4" />
+            {t('chatHeader.actions.markAsUnread')}
+          </ContextMenuItem>
+        )}
         <ContextMenuItem
           onClick={e => {
             e.stopPropagation();

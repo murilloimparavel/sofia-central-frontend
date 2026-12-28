@@ -123,7 +123,8 @@ const canReplayQuery = (query: ConversationsQuery): boolean => {
   // POST /filter e sort_by não padronizado podem ordenar de modo diferente.
   if (query.kind === 'filter') return false;
   return Number(query.params.page ?? 1) === 1 &&
-    (query.params.sort_by === undefined || query.params.sort_by === 'last_activity_at');
+    (query.params.sort_by === undefined || query.params.sort_by === 'last_activity_at' ||
+      query.params.sort_by === 'last_activity_at_asc');
 };
 
 const hasCompleteMembership = (conversation: Conversation, query: ConversationsQuery): boolean => {
@@ -158,6 +159,7 @@ export function replayConversationQueryEvents(
   let orderingChanged = false;
   let removedKnownRow = false;
   let totalDelta = 0;
+  const ascending = entry.query.kind === 'list' && entry.query.params.sort_by === 'last_activity_at_asc';
   const pageSize = entry.pagination.page_size;
   if (!pageSize || pageSize < 1) return null;
   const hasUnknownNextPage = entry.pagination.has_next_page ??
@@ -214,7 +216,8 @@ export function replayConversationQueryEvents(
       if (index < 0) totalDelta += 1;
       rows.push(updated);
       orderingChanged = true;
-      if (previous && Date.parse(updated.last_activity_at) < Date.parse(previous.last_activity_at)) {
+      const delta = previous ? Date.parse(updated.last_activity_at) - Date.parse(previous.last_activity_at) : 0;
+      if (ascending ? delta > 0 : delta < 0) {
         removedKnownRow = true;
       }
     } else if (previous) {
@@ -229,7 +232,7 @@ export function replayConversationQueryEvents(
     const timestamps = rows.map(row => Date.parse(row.last_activity_at));
     if (timestamps.some(time => !Number.isFinite(time)) ||
       new Set(timestamps).size !== timestamps.length) return null;
-    rows.sort((a, b) => Date.parse(b.last_activity_at) - Date.parse(a.last_activity_at));
+    rows.sort((a, b) => (ascending ? -1 : 1) * (Date.parse(b.last_activity_at) - Date.parse(a.last_activity_at)));
   }
   const overflow = rows.length > pageSize;
   rows = rows.slice(0, pageSize);

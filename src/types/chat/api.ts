@@ -291,6 +291,7 @@ export type ConversationUpdateResponse = StandardResponse<Conversation>;
 
 // ===== FILTERS =====
 export interface ConversationFilter {
+  activityOrder?: 'asc';
   attribute_key: string;
   filter_operator: FilterOperator;
   values: unknown[];
@@ -396,7 +397,7 @@ export interface ConversationListParams {
   team_id?: string;
   labels?: string[];
   q?: string;
-  sort_by?: 'last_activity_at' | 'created_at' | 'priority';
+  sort_by?: 'last_activity_at_asc' | 'last_activity_at' | 'created_at' | 'priority';
   conversation_type?: 'mention' | 'unattended' | 'participating';
   unread?: boolean;
   unanswered?: boolean; // EVO-1963: open + awaiting agent reply (waiting_since present)

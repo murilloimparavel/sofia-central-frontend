@@ -17,6 +17,7 @@ export interface FilterType {
 
 // Interface base para filtros (genérica)
 export interface BaseFilter {
+  activityOrder?: 'asc';
   attributeKey: string;
   filterOperator: string;
   values: string | number | Array<string | number>;

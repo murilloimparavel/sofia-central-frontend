@@ -49,7 +49,7 @@ import { NoConversations } from '../empty-states';
 import ConversationsFilterPopover from '../filters/ConversationsFilterPopover';
 import ConversationSegments from './ConversationSegments';
 import ConversationScopeTabs from './ConversationScopeTabs';
-import { getActiveConversationScope } from './conversationSegmentsHelpers';
+import { CONVERSATION_SCOPE_PRESETS, getActiveConversationScope } from './conversationSegmentsHelpers';
 import { ConversationList } from './ConversationList';
 import GlobalSearchPanel from '../search/GlobalSearchPanel';
 import { BaseFilter } from '@/types/core';
@@ -183,6 +183,15 @@ const ChatSidebar = ({
   const [conversationFilters, setConversationFilters] = useState<BaseFilter[]>([]);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [isLoadingMoreConversations, setIsLoadingMoreConversations] = useState(false);
+  const active = filters.state.activeFilters;
+  const showOrder = getActiveConversationScope(active) === 'all' ||
+    (active.length === 1 && active[0].attribute_key === 'status' && active[0].values[0] === 'all');
+  const oldestFirst = showOrder && active.some(filter => filter.activityOrder === 'asc');
+  const { markAsUnread } = conversations;
+  const handleMarkUnread = useCallback((id: string) => {
+    // The provider reports failures and keeps the badge consistent.
+    void markAsUnread(id).catch(() => undefined);
+  }, [markAsUnread]);
   const pendingScope = filters.state.pendingFilters
     ? getActiveConversationScope(filters.state.pendingFilters)
     : null;
@@ -448,12 +457,12 @@ const ChatSidebar = ({
         return aPinned ? -1 : 1;
       }
       const diff = getSortTimestamp(b) - getSortTimestamp(a);
-      if (diff !== 0) return diff;
+      if (diff !== 0) return oldestFirst ? -diff : diff;
       // Tiebreaker determinístico: evita swaps/duplicatas na borda de página
       // quando last_activity_at empata.
       return String(b.id).localeCompare(String(a.id));
     });
-  }, [conversations.state.conversations, filters.state.activeFilters, currentUser?.id]);
+  }, [conversations.state.conversations, filters.state.activeFilters, currentUser?.id, oldestFirst]);
 
   // Conversas selecionadas (map display_id -> conversa) para as ações em lote.
   const selectedConversations = useMemo(
@@ -622,6 +631,22 @@ const ChatSidebar = ({
                 : t('chatSidebar.conversations')}
             </span>
             <div className="flex items-center gap-2">
+              {showOrder && (
+                <select
+                  aria-label={t('chatSidebar.activityOrder')}
+                  className="max-w-28 rounded bg-background text-xs"
+                  disabled={filters.state.isApplyingFilters}
+                  value={oldestFirst ? 'asc' : 'desc'}
+                  onChange={event => onFilterApply(CONVERSATION_SCOPE_PRESETS.all.map(filter =>
+                    filter.attributeKey === 'status' && event.target.value === 'asc'
+                      ? { ...filter, activityOrder: 'asc' }
+                      : filter,
+                  ))}
+                >
+                  <option value="desc">{t('chatSidebar.newest')}</option>
+                  <option value="asc">{t('chatSidebar.oldest')}</option>
+                </select>
+              )}
               {/* Indicador de filtros ativos (status é navegação, não conta) */}
               {appliedFilterCount > 0 && (
                 <Badge variant="secondary" className="text-xs">
@@ -844,6 +869,7 @@ const ChatSidebar = ({
               onCancelPrefetchIntent={onCancelPrefetchIntent}
               onToggleSelect={onToggleSelect}
               onStartSelection={handleStartSelection}
+              onMarkUnread={can('conversations', 'unread') ? handleMarkUnread : undefined}
               onPin={onPinConversation}
               onUnpin={onUnpinConversation}
               onArchive={onArchiveConversation}

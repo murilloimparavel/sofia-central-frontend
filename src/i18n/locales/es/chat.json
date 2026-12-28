@@ -350,6 +350,9 @@
     "closeContactPanel": "Cerrar detalles del contacto"
   },
   "chatSidebar": {
+    "activityOrder": "Ordenar por última actividad",
+    "newest": "Más recientes",
+    "oldest": "Más antiguas",
     "scopeTabs": {
       "mine": "Chats",
       "unassigned": "Fila",
